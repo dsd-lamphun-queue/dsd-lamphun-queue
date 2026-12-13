@@ -22,7 +22,6 @@ import {
  * 1. CONFIGURATION & CONSTANTS (ค่าตั้งต้นระบบและโครงสร้างประเภทคิว)
  * ========================================================================== */
 
-// *** แทนที่ค่าตรงนี้ด้วย Firebase Config จากโปรเจกต์ของคุณ ***
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAbMAdIdMc5YQQIkuxTrP6G0WcE8btiBcA",
   authDomain: "dsd-lamphun-queue.firebaseapp.com",
@@ -103,6 +102,7 @@ const appState = {
   isAdminViewOpen: false,
   currentAdminUser: null,
   currentAdminRole: null,
+  isAdminSubscribed: false,
   editingAdminUid: null,
   pendingConfirmCallback: null,
   cachedThaiFemaleVoice: null,
@@ -120,8 +120,7 @@ const appState = {
 
 // คืนค่าวันที่ปัจจุบันในรูปแบบ YYYY-MM-DD ตามเวลาประเทศไทย
 function getTodayDateKey() {
-  const thaiDateString = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Bangkok" });
-  return thaiDateString;
+  return new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Bangkok" });
 }
 
 // สร้างโครงสร้างเริ่มต้นของกระดานคิวสาธารณะเมื่อยังไม่มีข้อมูลในวันนั้น
@@ -246,6 +245,7 @@ function preloadThaiFemaleVoice() {
   loadVoice();
   window.speechSynthesis.onvoiceschanged = loadVoice;
 }
+
 // แปลงรหัสคิวให้อ่านออกเสียงทีละตัวชัดเจน เช่น "A05" -> "เอ ศูนย์ ห้า"
 function formatQueueCodeForSpeech(queueCode) {
   return String(queueCode)
@@ -253,28 +253,6 @@ function formatQueueCodeForSpeech(queueCode) {
     .split("")
     .map((char) => PHONETIC_THAI_MAP[char] ?? char)
     .join(" ");
-}
-
-// ประกาศเรียกคิวด้วยเสียงผู้หญิงภาษาไทยที่ฟังชัดและนุ่มนวล
-function announceWithThaiFemaleVoice(messageText) {
-  if (!("speechSynthesis" in window)) return;
-  playNotificationChime();
-
-  const femaleVoice = appState.cachedThaiFemaleVoice || selectClearThaiFemaleVoice();
-  if (femaleVoice) {
-    appState.cachedThaiFemaleVoice = femaleVoice;
-  } else {
-    showToast("หมายเหตุ: เบราว์เซอร์นี้มีเฉพาะเสียงผู้ชาย แนะนำเปิดใน Microsoft Edge หรือ Google Chrome เพื่อใช้เสียงผู้หญิงชัดเจน");
-  }
-
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(messageText);
-  utterance.lang = "th-TH";
-  utterance.rate = 0.88;
-  utterance.pitch = 1.08;
-  if (femaleVoice) utterance.voice = femaleVoice;
-
-  setTimeout(() => window.speechSynthesis.speak(utterance), 350);
 }
 
 // เล่นเสียงกระดิ่งนำก่อนประกาศเรียกคิวผ่าน Web Audio API (ไม่พึ่งไฟล์เสียงภายนอก)
@@ -301,14 +279,26 @@ function playNotificationChime() {
   }
 }
 
-// โหลดรายชื่อเสียงผู้หญิงล่วงหน้าทันทีที่เบราว์เซอร์พร้อมใช้งาน
-function preloadThaiFemaleVoice() {
+// ประกาศเรียกคิวด้วยเสียงผู้หญิงภาษาไทยที่ฟังชัดและนุ่มนวล
+function announceWithThaiFemaleVoice(messageText) {
   if (!("speechSynthesis" in window)) return;
-  const loadVoice = () => {
-    appState.cachedThaiFemaleVoice = selectClearThaiFemaleVoice();
-  };
-  loadVoice();
-  window.speechSynthesis.onvoiceschanged = loadVoice;
+  playNotificationChime();
+
+  const femaleVoice = appState.cachedThaiFemaleVoice || selectClearThaiFemaleVoice();
+  if (femaleVoice) {
+    appState.cachedThaiFemaleVoice = femaleVoice;
+  } else {
+    showToast("หมายเหตุ: เบราว์เซอร์นี้มีเฉพาะเสียงผู้ชาย แนะนำเปิดใน Microsoft Edge หรือ Google Chrome เพื่อใช้เสียงผู้หญิงชัดเจน");
+  }
+
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(messageText);
+  utterance.lang = "th-TH";
+  utterance.rate = 0.88;  // จังหวะพูดช้าลงเล็กน้อยเพื่อให้ผู้สูงอายุฟังชัดเจน
+  utterance.pitch = 1.08; // โทนเสียงผู้หญิงนุ่มนวล
+  if (femaleVoice) utterance.voice = femaleVoice;
+
+  setTimeout(() => window.speechSynthesis.speak(utterance), 350);
 }
 
 /* ============================================================================
@@ -322,7 +312,7 @@ async function ensureCitizenAuthSession() {
   return credential.user;
 }
 
-// ตรวจสอบว่าผู้ใช้ที่ล็อกอินอยู่มีสิทธิ์เป็นเจ้าหน้าที่ในตาราง admins หรือไม่
+// ตรวจสอบและดึงข้อมูลสิทธิ์เจ้าหน้าที่จากตาราง admins
 async function verifyIsRegisteredAdmin(uid) {
   const snapshot = await get(ref(database, `admins/${uid}`));
   return snapshot.exists() ? snapshot.val() : null;
@@ -384,15 +374,17 @@ async function reserveQueueSlot(queueTypeKey, citizenInfo, isWalkIn = false) {
 
   await set(newBookingRef, bookingRecord);
 
-  // บันทึกดัชนีค้นหาด้วยเบอร์โทรแบบแฮช (ไม่เก็บชื่อ/เบอร์จริงในโหนดนี้)
-  const phoneHash = await hashPhoneNumberSha256(bookingRecord.phone);
-  await set(ref(database, `phone_lookup/${appState.todayKey}/${phoneHash}`), {
-    booking_id: bookingRecord.booking_id,
-    queue_code: bookingRecord.queue_code,
-    queue_type: bookingRecord.queue_type,
-    order_number: bookingRecord.order_number,
-    session_label: bookingRecord.session_label
-  });
+  // บันทึกดัชนีค้นหาด้วยเบอร์โทรแบบแฮช (ข้ามหากเป็นเบอร์จำลอง Walk-in 0000000000)
+  if (bookingRecord.phone !== "0000000000") {
+    const phoneHash = await hashPhoneNumberSha256(bookingRecord.phone);
+    await set(ref(database, `phone_lookup/${appState.todayKey}/${phoneHash}`), {
+      booking_id: bookingRecord.booking_id,
+      queue_code: bookingRecord.queue_code,
+      queue_type: bookingRecord.queue_type,
+      order_number: bookingRecord.order_number,
+      session_label: bookingRecord.session_label
+    });
+  }
 
   return bookingRecord;
 }
@@ -404,7 +396,7 @@ async function findTicketByPhone(rawPhone) {
   return snapshot.exists() ? snapshot.val() : null;
 }
 
-// เรียกคิวถัดไปในประเภทที่เลือก พร้อมอัปเดตสถานะและประกาศเสียงผู้หญิง
+// เรียกคิวถัดไปในประเภทที่เลือก พร้อมปิดสถานะคิวเดิมหรือคิว Walk-in ที่ค้างอยู่
 async function callNextWaitingQueue(queueTypeKey) {
   const waitingList = appState.adminBookings
     .filter((item) => item.queue_type === queueTypeKey && item.status === "waiting")
@@ -431,14 +423,10 @@ async function callNextWaitingQueue(queueTypeKey) {
   const nextBooking = waitingList[0];
   const updates = {};
 
-  // ปิดสถานะคิวเดิมที่กำลังรับบริการเป็น completed
-  appState.adminBookings
-    .filter((item) => item.queue_type === queueTypeKey && item.status === "serving")
-    .forEach((prevItem) => {
-      updates[`private_bookings/${appState.todayKey}/${prevItem.booking_id}/status`] = "completed";
-    });
+  currentlyServing.forEach((prevItem) => {
+    updates[`private_bookings/${appState.todayKey}/${prevItem.booking_id}/status`] = "completed";
+  });
 
-  // อัปเดตคิวใหม่เป็น serving ทั้งฝั่งกระดานสาธารณะและข้อมูลหลังบ้าน
   updates[`private_bookings/${appState.todayKey}/${nextBooking.booking_id}/status`] = "serving";
   updates[`private_bookings/${appState.todayKey}/${nextBooking.booking_id}/called_at`] = Date.now();
   updates[`public_board/${appState.todayKey}/serving/${queueTypeKey}`] = nextBooking.order_number;
@@ -529,10 +517,22 @@ function exportDailyBookingsToExcel() {
 // แสดงข้อความแจ้งเตือนชั่วคราวมุมล่างหน้าจอ
 function showToast(message) {
   const toastEl = document.getElementById("toast-banner");
+  if (!toastEl) return;
   toastEl.textContent = message;
   toastEl.classList.remove("hidden");
   clearTimeout(showToast._timer);
   showToast._timer = setTimeout(() => toastEl.classList.add("hidden"), 4000);
+}
+
+// เปิดหน้าต่าง Popup ยืนยันก่อนแก้ไขหรือลบเจ้าหน้าที่
+function openConfirmActionModal(titleText, messageText, confirmButtonText, isDanger, onConfirm) {
+  document.getElementById("confirm-modal-title").textContent = titleText;
+  document.getElementById("confirm-modal-message").textContent = messageText;
+  const okBtn = document.getElementById("btn-confirm-modal-ok");
+  okBtn.textContent = confirmButtonText;
+  okBtn.className = `btn ${isDanger ? "btn-danger" : "btn-primary"} btn-full`;
+  appState.pendingConfirmCallback = onConfirm;
+  document.getElementById("confirm-action-modal").classList.remove("hidden");
 }
 
 // วาดกระดานสถานะคิวสดด้านบน พร้อมเวลารอต่อคิวที่เจ้าหน้าที่ตั้งไว้ทุกประเภท
@@ -560,7 +560,6 @@ function renderLiveBoard() {
     })
     .join("");
 
-  // อัปเดตตัวเลขโควตาบนการ์ดเลือกบริการ
   const generalUsed = board.counters?.general ?? 0;
   const interviewUsed = board.counters?.interview_total ?? 0;
   document.getElementById("quota-general").textContent = `${generalUsed}/30`;
@@ -664,7 +663,7 @@ function triggerCitizenVoiceAlertOnce(signature, speechText) {
   }
 }
 
-// วาดตารางคิวฝั่งเจ้าหน้าที่ตามแท็บประเภทที่เลือก
+// วาดตารางคิวฝั่งเจ้าหน้าที่ตามแท็บประเภทที่เลือก (มีปุ่มเสร็จสิ้นบริการสำหรับคิวที่กำลังเรียก)
 function renderAdminQueueTable() {
   const tbody = document.getElementById("admin-queue-tbody");
   const filtered = appState.adminBookings
@@ -725,17 +724,6 @@ function renderAdminListTable() {
     .join("");
 }
 
-// เปิดหน้าต่าง Popup ยืนยันก่อนแก้ไขหรือลบเจ้าหน้าที่
-function openConfirmActionModal(titleText, messageText, confirmButtonText, isDanger, onConfirm) {
-  document.getElementById("confirm-modal-title").textContent = titleText;
-  document.getElementById("confirm-modal-message").textContent = messageText;
-  const okBtn = document.getElementById("btn-confirm-modal-ok");
-  okBtn.textContent = confirmButtonText;
-  okBtn.className = `btn ${isDanger ? "btn-danger" : "btn-primary"} btn-full`;
-  appState.pendingConfirmCallback = onConfirm;
-  document.getElementById("confirm-action-modal").classList.remove("hidden");
-}
-
 /* ============================================================================
  * 8. REALTIME SUBSCRIPTIONS & LOCAL PERSISTENCE (ซิงก์ข้อมูลและจำคิวในเครื่อง)
  * ========================================================================== */
@@ -770,6 +758,9 @@ function subscribePublicBoardRealtime() {
 
 // เชื่อมต่อข้อมูลส่วนตัวและรายชื่อแอดมิน (ทำงานเฉพาะหลังเจ้าหน้าที่ล็อกอินสำเร็จเท่านั้น)
 function subscribeAdminDataRealtime() {
+  if (appState.isAdminSubscribed) return;
+  appState.isAdminSubscribed = true;
+
   onValue(ref(database, `private_bookings/${appState.todayKey}`), (snapshot) => {
     const raw = snapshot.val() ?? {};
     appState.adminBookings = Object.values(raw);
@@ -882,8 +873,8 @@ function bindEventListeners() {
     const password = document.getElementById("admin-password").value;
     try {
       const credential = await signInWithEmailAndPassword(auth, email, password);
-      const isAdmin = await verifyIsRegisteredAdmin(credential.user.uid);
-      if (!isAdmin) {
+      const adminProfile = await verifyIsRegisteredAdmin(credential.user.uid);
+      if (!adminProfile) {
         await signOut(auth);
         return showToast("บัญชีนี้ไม่มีสิทธิ์ผู้ดูแลระบบ กรุณาติดต่อผู้ดูแลหลัก");
       }
@@ -942,7 +933,7 @@ function bindEventListeners() {
     showToast(`อัปเดตเวลารอเฉลี่ยเป็น ${minutes} นาที/คิว แล้ว`);
   });
 
- // จัดการปุ่มเสร็จสิ้นบริการ และปุ่มข้ามคิวรายบุคคล (รองรับทั้ง QR ออนไลน์และ Walk-in)
+  // จัดการปุ่มเสร็จสิ้นบริการ และปุ่มข้ามคิวรายบุคคล (รองรับทั้ง QR ออนไลน์และ Walk-in)
   document.getElementById("admin-queue-tbody").addEventListener("click", async (event) => {
     const completeBtn = event.target.closest("button[data-complete-id]");
     if (completeBtn) {
@@ -959,6 +950,15 @@ function bindEventListeners() {
     }
   });
 
+  // ปุ่มดวงตาแสดง/ซ่อนรหัสผ่านตอนสร้างเจ้าหน้าที่ Admin (Staff)
+  document.getElementById("btn-toggle-new-admin-pw")?.addEventListener("click", () => {
+    const pwInput = document.getElementById("new-admin-password");
+    const toggleBtn = document.getElementById("btn-toggle-new-admin-pw");
+    const isHidden = pwInput.type === "password";
+    pwInput.type = isHidden ? "text" : "password";
+    toggleBtn.textContent = isHidden ? "🙈" : "👁️";
+  });
+
   // เพิ่มบัญชี Admin ใหม่
   document.getElementById("create-admin-form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -972,47 +972,6 @@ function bindEventListeners() {
     } catch (error) {
       showToast(`ไม่สามารถเพิ่มบัญชีได้: ${error.message}`);
     }
-  });
-
-  // ส่งออก Excel และเปิดป้าย QR Code
-  document.getElementById("btn-export-excel").addEventListener("click", exportDailyBookingsToExcel);
-
-  document.getElementById("btn-show-qr").addEventListener("click", () => {
-    const holder = document.getElementById("qr-canvas-holder");
-    holder.innerHTML = "";
-    new QRCode(holder, { text: window.location.href.split("#")[0], width: 220, height: 220 });
-    document.getElementById("qr-modal").classList.remove("hidden");
-  });
-  document.getElementById("btn-close-qr").addEventListener("click", () => {
-    document.getElementById("qr-modal").classList.add("hidden");
-  });
-
-  // รีเซ็ตคิววันนี้ทั้งหมด (ลบทั้งบน Firebase และบัตรคิวที่ค้างในเครื่อง)
-  document.getElementById("btn-reset-today").addEventListener("click", async () => {
-    if (!confirm("ยืนยันการล้างข้อมูลคิวทั้งหมดของวันนี้? (แนะนำให้ส่งออก Excel ก่อน)")) return;
-    try {
-      await set(ref(database, `public_board/${appState.todayKey}`), createEmptyPublicBoard());
-      await set(ref(database, `private_bookings/${appState.todayKey}`), null);
-      await set(ref(database, `phone_lookup/${appState.todayKey}`), null);
-
-      localStorage.removeItem(`dsd_ticket_${appState.todayKey}`);
-      appState.myTicket = null;
-      appState.lastNotifiedSignature = "";
-      renderCitizenTicket();
-      showToast("รีเซ็ตล้างคิววันนี้ทั้งหมดเรียบร้อยแล้ว");
-    } catch (error) {
-      showToast(`ไม่สามารถรีเซ็ตคิวได้: ${error.message}`);
-    }
-    
-  });
-
-  // ปุ่มดวงตาแสดง/ซ่อนรหัสผ่านตอนสร้างเจ้าหน้าที่ Admin (Staff)
-  document.getElementById("btn-toggle-new-admin-pw").addEventListener("click", () => {
-    const pwInput = document.getElementById("new-admin-password");
-    const toggleBtn = document.getElementById("btn-toggle-new-admin-pw");
-    const isHidden = pwInput.type === "password";
-    pwInput.type = isHidden ? "text" : "password";
-    toggleBtn.textContent = isHidden ? "🙈" : "👁️";
   });
 
   // กดปุ่มแก้ไข หรือ ลบ เจ้าหน้าที่ (Staff) ในตาราง (เฉพาะ super_admin)
@@ -1048,7 +1007,7 @@ function bindEventListeners() {
   });
 
   // ปุ่มบันทึกในหน้าต่างแก้ไขเจ้าหน้าที่ (เด้ง Popup ยืนยันก่อนบันทึกจริง)
-  document.getElementById("btn-save-edit-admin").addEventListener("click", () => {
+  document.getElementById("btn-save-edit-admin")?.addEventListener("click", () => {
     const newName = document.getElementById("edit-admin-name-input").value.trim();
     const targetEmail = document.getElementById("edit-admin-email-display").value;
     if (!newName) return showToast("กรุณาระบุชื่อเจ้าหน้าที่");
@@ -1066,12 +1025,12 @@ function bindEventListeners() {
     );
   });
 
-  document.getElementById("btn-close-edit-admin").addEventListener("click", () => {
+  document.getElementById("btn-close-edit-admin")?.addEventListener("click", () => {
     document.getElementById("edit-admin-modal").classList.add("hidden");
   });
 
   // ปุ่มยืนยัน / ยกเลิก ใน Popup แจ้งเตือน
-  document.getElementById("btn-confirm-modal-ok").addEventListener("click", async () => {
+  document.getElementById("btn-confirm-modal-ok")?.addEventListener("click", async () => {
     document.getElementById("confirm-action-modal").classList.add("hidden");
     if (typeof appState.pendingConfirmCallback === "function") {
       try {
@@ -1084,9 +1043,40 @@ function bindEventListeners() {
     }
   });
 
-  document.getElementById("btn-confirm-modal-cancel").addEventListener("click", () => {
+  document.getElementById("btn-confirm-modal-cancel")?.addEventListener("click", () => {
     appState.pendingConfirmCallback = null;
     document.getElementById("confirm-action-modal").classList.add("hidden");
+  });
+
+  // ส่งออก Excel และเปิดป้าย QR Code
+  document.getElementById("btn-export-excel").addEventListener("click", exportDailyBookingsToExcel);
+
+  document.getElementById("btn-show-qr").addEventListener("click", () => {
+    const holder = document.getElementById("qr-canvas-holder");
+    holder.innerHTML = "";
+    new QRCode(holder, { text: window.location.href.split("#")[0], width: 220, height: 220 });
+    document.getElementById("qr-modal").classList.remove("hidden");
+  });
+  document.getElementById("btn-close-qr").addEventListener("click", () => {
+    document.getElementById("qr-modal").classList.add("hidden");
+  });
+
+  // รีเซ็ตคิววันนี้ทั้งหมด (ลบทั้งบน Firebase และบัตรคิวที่ค้างในเครื่อง)
+  document.getElementById("btn-reset-today").addEventListener("click", async () => {
+    if (!confirm("ยืนยันการล้างข้อมูลคิวทั้งหมดของวันนี้? (แนะนำให้ส่งออก Excel ก่อน)")) return;
+    try {
+      await set(ref(database, `public_board/${appState.todayKey}`), createEmptyPublicBoard());
+      await set(ref(database, `private_bookings/${appState.todayKey}`), null);
+      await set(ref(database, `phone_lookup/${appState.todayKey}`), null);
+
+      localStorage.removeItem(`dsd_ticket_${appState.todayKey}`);
+      appState.myTicket = null;
+      appState.lastNotifiedSignature = "";
+      renderCitizenTicket();
+      showToast("รีเซ็ตล้างคิววันนี้ทั้งหมดเรียบร้อยแล้ว");
+    } catch (error) {
+      showToast(`ไม่สามารถรีเซ็ตคิวได้: ${error.message}`);
+    }
   });
 }
 
@@ -1115,6 +1105,7 @@ function bootstrapApplication() {
       document.getElementById("admin-login-card").classList.add("hidden");
       document.getElementById("admin-dashboard").classList.remove("hidden");
       subscribeAdminDataRealtime();
+      renderAdminListTable();
     } else {
       appState.currentAdminUser = null;
       appState.currentAdminRole = null;
