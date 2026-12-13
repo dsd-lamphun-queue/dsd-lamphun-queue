@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>License DSD Lamphun | ระบบจองคิวออนไลน์ สำนักงานพัฒนาฝีมือแรงงานลำพูน</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- ไลบรารีสำหรับสร้างไฟล์ Excel (.xlsx) และสร้างป้าย QR Code -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --dsd-purple-dark: #3b1363;
+      --dsd-purple-main: #5b2191;
+      --dsd-purple-light: #f3ecfa;
+      --dsd-gold-main: #d4a017;
+      --dsd-gold-soft: #fef9e7;
+      --status-green: #16a34a;
+      --status-amber: #d97706;
+      --status-red: #dc2626;
+      --bg-surface: #f8f6fb;
+      --text-main: #1f162a;
+      --text-muted: #645873;
+      --border-soft: #e6ddf0;
+      --radius-lg: 16px;
+      --radius-md: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Sarabun', sans-serif;
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+      line-height: 1.5;
+      padding-bottom: 48px;
+    }
+
+    /* แถบหัวเว็บอัตลักษณ์สำนักงาน */
+    .gov-header {
+      background: linear-gradient(135deg, var(--dsd-purple-dark), var(--dsd-purple-main));
+      color: #ffffff;
+      padding: 16px 20px;
+      border-bottom: 4px solid var(--dsd-gold-main);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 4px 12px rgba(59, 19, 99, 0.18);
+    }
+    .header-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand-group { display: flex; align-items: center; gap: 14px; }
+    .logo-placeholder {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid var(--dsd-gold-main);
+      color: var(--dsd-purple-dark);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 11px;
+      line-height: 1.1;
+      flex-shrink: 0;
+    }
+    .brand-title h1 { font-size: 18px; font-weight: 800; }
+    .brand-title p { font-size: 13px; color: #f6e7b8; }
+
+    .container { max-width: 980px; margin: 20px auto; padding: 0 16px; }
+    .card {
+      background: #ffffff;
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 4px 14px rgba(59, 19, 99, 0.05);
+    }
+    .section-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--dsd-purple-dark);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* กระดานคิวสดด้านบน (แสดงทุกประเภท + เวลารอที่เจ้าหน้าที่กำหนด) */
+    .live-board-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .live-box {
+      background: var(--dsd-purple-light);
+      border: 1px solid var(--border-soft);
+      border-left: 5px solid var(--dsd-purple-main);
+      border-radius: var(--radius-md);
+      padding: 14px;
+    }
+    .live-box.gold-accent {
+      background: var(--dsd-gold-soft);
+      border-left-color: var(--dsd-gold-main);
+    }
+    .live-label { font-size: 13px; font-weight: 700; color: var(--dsd-purple-dark); }
+    .live-code { font-size: 32px; font-weight: 800; color: var(--dsd-purple-main); margin: 2px 0; }
+    .live-meta { font-size: 13px; color: var(--text-muted); }
+    .wait-badge {
+      display: inline-block;
+      margin-top: 6px;
+      background: #ffffff;
+      border: 1px solid var(--dsd-gold-main);
+      color: var(--dsd-purple-dark);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 99px;
+    }
+
+    /* ปุ่มและฟอร์ม */
+    .btn {
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 15px;
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 11px 18px;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--dsd-purple-main); color: #ffffff; }
+    .btn-gold { background: var(--dsd-gold-main); color: #2b1400; }
+    .btn-success { background: var(--status-green); color: #ffffff; }
+    .btn-danger { background: var(--status-red); color: #ffffff; }
+    .btn-outline {
+      background: #ffffff;
+      color: var(--dsd-purple-dark);
+      border: 1.5px solid var(--dsd-purple-main);
+    }
+    .btn-header {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      padding: 8px 14px;
+      font-size: 14px;
+    }
+    .btn-full { width: 100%; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 5px;
+      color: var(--dsd-purple-dark);
+    }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 11px 12px;
+      font-family: inherit;
+      font-size: 15px;
+      border: 1.5px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      background: #ffffff;
+    }
+    .form-group input:focus, .form-group select:focus {
+      outline: none;
+      border-color: var(--dsd-purple-main);
+    }
+
+    /* การ์ดเลือกประเภทบริการ + เฟส 2 */
+    .service-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .service-option {
+      border: 2px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      cursor: pointer;
+      background: #ffffff;
+      transition: all 0.15s;
+    }
+    .service-option.active {
+      border-color: var(--dsd-purple-main);
+      background: var(--dsd-purple-light);
+    }
+    .service-option.phase2 {
+      border-style: dashed;
+      background: #fafafa;
+      color: var(--text-muted);
+      cursor: not-allowed;
+    }
+
+    /* บัตรคิวของประชาชน + แถบความคืบหน้าใกล้ถึงเวลา */
+    .ticket-card {
+      text-align: center;
+      border: 2px solid var(--dsd-purple-main);
+      background: linear-gradient(180deg, #ffffff 0%, var(--dsd-purple-light) 100%);
+    }
+    .ticket-code-big {
+      font-size: 64px;
+      font-weight: 800;
+      color: var(--dsd-purple-dark);
+      line-height: 1.1;
+      margin: 8px 0;
+    }
+    .progress-tracker {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      max-width: 420px;
+      margin: 18px auto;
+      position: relative;
+    }
+    .progress-tracker::before {
+      content: '';
+      position: absolute;
+      top: 14px;
+      left: 14%;
+      right: 14%;
+      height: 4px;
+      background: var(--border-soft);
+      z-index: 0;
+    }
+    .progress-step {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      width: 33%;
+    }
+    .step-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid var(--border-soft);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 6px;
+    }
+    .progress-step.done .step-dot {
+      background: var(--dsd-purple-main);
+      border-color: var(--dsd-purple-main);
+      color: #ffffff;
+    }
+    .progress-step.near .step-dot {
+      background: var(--dsd-gold-main);
+      border-color: var(--dsd-gold-main);
+      color: #ffffff;
+      animation: pulse 1.2s infinite;
+    }
+    .progress-step.serving .step-dot {
+      background: var(--status-green);
+      border-color: var(--status-green);
+      color: #ffffff;
+      animation: pulse 1s infinite;
+    }
+
+    .wait-status-box {
+      background: #ffffff;
+      border: 1.5px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      max-width: 460px;
+      margin: 12px auto;
+    }
+    .wait-status-box.is-near {
+      background: var(--dsd-gold-soft);
+      border-color: var(--dsd-gold-main);
+    }
+    .wait-status-box.is-serving {
+      background: #dcfce7;
+      border-color: var(--status-green);
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(212, 160, 23, 0.55); }
+      70% { box-shadow: 0 0 0 12px rgba(212, 160, 23, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(212, 160, 23, 0); }
+    }
+
+    /* ตารางข้อมูลหลังบ้าน */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    th { background: var(--dsd-purple-light); color: var(--dsd-purple-dark); font-weight: 700; }
+
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tab-btn {
+      padding: 8px 14px;
+      border-radius: 99px;
+      border: 1.5px solid var(--border-soft);
+      background: #ffffff;
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--dsd-purple-main);
+      color: #ffffff;
+      border-color: var(--dsd-purple-main);
+    }
+
+    .hidden { display: none !important; }
+    .toast-banner {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      left: 20px;
+      max-width: 440px;
+      margin: 0 auto;
+      background: var(--dsd-purple-dark);
+      color: #ffffff;
+      padding: 14px 18px;
+      border-radius: var(--radius-md);
+      border-left: 5px solid var(--dsd-gold-main);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+      z-index: 999;
+      font-weight: 600;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(25, 10, 42, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 500;
+    }
+    .modal-card {
+      background: #ffffff;
+      width: 100%;
+      max-width: 420px;
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.2);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ส่วนหัวหน่วยงาน -->
+  <header class="gov-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="logo-placeholder" title="พื้นที่วางโลโก้หน่วยงาน">
+          <span>LOGO</span>
+          <span>DSD</span>
+        </div>
+        <div class="brand-title">
+          <h1>สำนักงานพัฒนาฝีมือแรงงานลำพูน</h1>
+          <p>License DSD Lamphun • ระบบจองคิวออนไลน์ (<span id="header-date-label"></span>)</p>
+        </div>
+      </div>
+      <div>
+        <button id="btn-toggle-admin-view" class="btn btn-header">🔐 เจ้าหน้าที่</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- กระดานคิวสด (แสดงตลอดเวลาทั้งก่อนและหลังจองคิว) -->
+    <section class="card">
+      <div class="section-title">
+        <span>📢 สถานะคิวและเวลารอปัจจุบัน (อัปเดตเรียลไทม์)</span>
+        <button id="btn-test-voice" class="btn btn-outline" style="padding: 6px 12px; font-size: 13px;">🔊 ทดสอบเสียงเรียก</button>
+      </div>
+      <div id="live-board-container" class="live-board-grid"></div>
+    </section>
+
+    <!-- ==================== มุมมองฝั่งประชาชน ==================== -->
+    <section id="citizen-view">
+      <!-- ส่วนแบบฟอร์มรับบัตรคิว -->
+      <div id="booking-form-card" class="card">
+        <div class="section-title">
+          <span>🎫 เลือกประเภทบริการและลงทะเบียนรับคิว</span>
+          <button id="btn-open-lookup" class="btn btn-outline" style="padding: 6px 12px; font-size: 13px;">🔍 ค้นหาคิวเดิมด้วยเบอร์โทร</button>
+        </div>
+
+        <div id="service-selector" class="service-grid">
+          <div class="service-option active" data-queue-type="general">
+            <strong>1. บริการประชาชนทั่วไป</strong>
+            <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+              รหัสคิว A01–A30 • โควตา <span id="quota-general">0/30</span>
+            </div>
+          </div>
+          <div class="service-option" data-queue-type="interview_morning">
+            <strong>2. สัมภาษณ์ช่าง (ภาคเช้า)</strong>
+            <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+              08:30–12:00 น. • โควตารวมสัมภาษณ์ <span id="quota-interview-am">0/20</span>
+            </div>
+          </div>
+          <div class="service-option" data-queue-type="interview_afternoon">
+            <strong>3. สัมภาษณ์ช่าง (ภาคบ่าย)</strong>
+            <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+              13:00–16:30 น. • โควตารวมสัมภาษณ์ <span id="quota-interview-pm">0/20</span>
+            </div>
+          </div>
+          <div class="service-option phase2" aria-disabled="true">
+            <strong>4. ประเภทบริการอื่นๆ (เฟส 2)</strong>
+            <div style="font-size: 13px; margin-top: 4px;">เปิดให้บริการเพิ่มเติมในระยะถัดไป</div>
+          </div>
+        </div>
+
+        <form id="citizen-booking-form">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="input-first-name">ชื่อ *</label>
+              <input id="input-first-name" type="text" placeholder="ระบุชื่อจริง" required>
+            </div>
+            <div class="form-group">
+              <label for="input-last-name">นามสกุล *</label>
+              <input id="input-last-name" type="text" placeholder="ระบุนามสกุล" required>
+            </div>
+            <div class="form-group">
+              <label for="input-phone">เบอร์โทรศัพท์ (10 หลัก) *</label>
+              <input id="input-phone" type="tel" maxlength="10" placeholder="เช่น 0812345678" required>
+            </div>
+          </div>
+          <button id="btn-submit-booking" type="submit" class="btn btn-primary btn-full">ยืนยันรับบัตรคิวออนไลน์</button>
+        </form>
+      </div>
+
+      <!-- ส่วนบัตรคิวของฉัน (แสดงเมื่อรับคิวแล้ว คงอยู่แม้ปิดหน้าจอหรือรีเฟรช) -->
+      <div id="my-ticket-card" class="card ticket-card hidden">
+        <div style="font-size: 14px; font-weight: 700; color: var(--dsd-purple-main);" id="ticket-service-name"></div>
+        <div class="ticket-code-big" id="ticket-queue-code">--</div>
+        <div style="font-size: 15px; font-weight: 600;" id="ticket-holder-name"></div>
+
+        <!-- แถบติดตามความคืบหน้า: รับคิวแล้ว -> ใกล้ถึงเวลา -> ถึงคิวแล้ว -->
+        <div class="progress-tracker">
+          <div class="progress-step done" id="step-booked">
+            <div class="step-dot">1</div>
+            <span>รับคิวแล้ว</span>
+          </div>
+          <div class="progress-step" id="step-near">
+            <div class="step-dot">2</div>
+            <span>ใกล้ถึงเวลา</span>
+          </div>
+          <div class="progress-step" id="step-serving">
+            <div class="step-dot">3</div>
+            <span>ถึงคิวแล้ว</span>
+          </div>
+        </div>
+
+        <div id="ticket-wait-box" class="wait-status-box">
+          <div id="ticket-status-headline" style="font-size: 18px; font-weight: 800;"></div>
+          <div id="ticket-wait-detail" style="font-size: 15px; margin-top: 4px;"></div>
+          <div id="ticket-rate-badge" class="wait-badge"></div>
+        </div>
+
+        <div style="margin-top: 14px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
+          <button id="btn-enable-audio" class="btn btn-gold">🔔 เปิดเสียงแจ้งเตือนเมื่อใกล้ถึงคิว</button>
+          <button id="btn-book-another" class="btn btn-outline">จองคิวเพิ่ม / เปลี่ยนคิว</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== มุมมองหลังบ้านเจ้าหน้าที่ ==================== -->
+    <section id="admin-view" class="hidden">
+      <!-- ฟอร์มเข้าสู่ระบบเจ้าหน้าที่ -->
+      <div id="admin-login-card" class="card" style="max-width: 440px; margin: 0 auto;">
+        <div class="section-title">🔐 เข้าสู่ระบบสำหรับเจ้าหน้าที่สำนักงาน</div>
+        <form id="admin-login-form">
+          <div class="form-group" style="margin-bottom: 12px;">
+            <label for="admin-email">อีเมลเจ้าหน้าที่</label>
+            <input id="admin-email" type="email" placeholder="admin@dsdlamphun.go.th" required>
+          </div>
+          <div class="form-group" style="margin-bottom: 16px;">
+            <label for="admin-password">รหัสผ่าน</label>
+            <input id="admin-password" type="password" placeholder="กรอกรหัสผ่าน" required>
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">เข้าสู่ระบบจัดการคิว</button>
+        </form>
+      </div>
+
+      <!-- แผงควบคุมหลักหลังล็อกอิน -->
+      <div id="admin-dashboard" class="hidden">
+        <div class="card">
+          <div class="section-title">
+            <span>🏛️ แผงควบคุมคิวเจ้าหน้าที่ (<span id="logged-in-admin-email"></span>)</span>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button id="btn-show-qr" class="btn btn-outline" style="padding: 7px 12px; font-size: 13px;">📱 ป้าย QR Code</button>
+              <button id="btn-export-excel" class="btn btn-success" style="padding: 7px 12px; font-size: 13px;">📊 ส่งออก Excel (.xlsx)</button>
+              <button id="btn-admin-logout" class="btn btn-danger" style="padding: 7px 12px; font-size: 13px;">ออกจากระบบ</button>
+            </div>
+          </div>
+
+          <div class="tabs" id="admin-type-tabs">
+            <button class="tab-btn active" data-admin-type="general">ประชาชนทั่วไป (30 คิว)</button>
+            <button class="tab-btn" data-admin-type="interview_morning">สัมภาษณ์ช่าง (เช้า)</button>
+            <button class="tab-btn" data-admin-type="interview_afternoon">สัมภาษณ์ช่าง (บ่าย)</button>
+          </div>
+
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px;">
+            <button id="btn-call-next" class="btn btn-primary">▶ เรียกคิวถัดไป + ประกาศเสียง</button>
+            <button id="btn-recall-current" class="btn btn-gold">🔊 เรียกซ้ำคิวปัจจุบัน</button>
+            <button id="btn-walkin-modal" class="btn btn-outline">➕ ออกคิว Walk-in (ผู้สูงอายุ)</button>
+            <div style="display: flex; align-items: center; gap: 6px; margin-left: auto;">
+              <label for="select-avg-wait" style="font-size: 13px; font-weight: 700;">เวลารอ/คิว:</label>
+              <select id="select-avg-wait" style="padding: 8px; border-radius: 8px; border: 1.5px solid var(--border-soft);">
+                <option value="5">5 นาที</option>
+                <option value="10" selected>10 นาที</option>
+                <option value="15">15 นาที</option>
+                <option value="20">20 นาที</option>
+                <option value="30">30 นาที</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>รหัสคิว</th>
+                  <th>ชื่อ - นามสกุล</th>
+                  <th>เบอร์โทรศัพท์</th>
+                  <th>ช่องทาง</th>
+                  <th>สถานะ</th>
+                  <th>จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="admin-queue-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- การจัดการบัญชีเจ้าหน้าที่ (เพิ่ม Admin) และรีเซ็ตระบบ -->
+        <div class="card">
+          <div class="section-title">👥 จัดการบัญชีผู้ดูแลระบบ (Admin Management)</div>
+          <form id="create-admin-form" class="form-grid">
+            <div class="form-group">
+              <label for="new-admin-name">ชื่อเจ้าหน้าที่</label>
+              <input id="new-admin-name" type="text" placeholder="เช่น นายสมชาย เจ้าหน้าที่ทะเบียน" required>
+            </div>
+            <div class="form-group">
+              <label for="new-admin-email">อีเมลสำหรับเข้าสู่ระบบ</label>
+              <input id="new-admin-email" type="email" placeholder="staff2@dsdlamphun.go.th" required>
+            </div>
+            <div class="form-group">
+              <label for="new-admin-password">รหัสผ่านเริ่มต้น (อย่างน้อย 6 ตัวอักษร)</label>
+              <input id="new-admin-password" type="password" minlength="6" placeholder="กำหนดรหัสผ่าน" required>
+            </div>
+            <div class="form-group" style="display: flex; align-items: flex-end;">
+              <button type="submit" class="btn btn-primary btn-full">➕ เพิ่มบัญชี Admin</button>
+            </div>
+          </form>
+
+          <div class="table-wrap" style="margin-top: 12px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>ชื่อเจ้าหน้าที่</th>
+                  <th>อีเมล</th>
+                  <th>สิทธิ์</th>
+                </tr>
+              </thead>
+              <tbody id="admin-list-tbody"></tbody>
+            </table>
+          </div>
+
+          <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-soft); text-align: right;">
+            <button id="btn-reset-today" class="btn btn-danger" style="font-size: 13px;">🗑 รีเซ็ตคิววันนี้ทั้งหมด (เริ่มนับ 0 ใหม่)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- หน้าต่าง Modal: ค้นหาคิวเดิมด้วยเบอร์โทร -->
+  <div id="lookup-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="section-title">🔍 ค้นหาบัตรคิวเดิมของท่าน</div>
+      <div class="form-group" style="margin-bottom: 14px;">
+        <label for="lookup-phone-input">กรอกเบอร์โทรศัพท์ที่ใช้ลงทะเบียนวันนี้</label>
+        <input id="lookup-phone-input" type="tel" maxlength="10" placeholder="เช่น 0812345678">
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <button id="btn-confirm-lookup" class="btn btn-primary btn-full">ค้นหาคิว</button>
+        <button id="btn-close-lookup" class="btn btn-outline">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- หน้าต่าง Modal: ป้าย QR Code สำหรับพิมพ์ -->
+  <div id="qr-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="text-align: center;">
+      <div class="section-title" style="justify-content: center;">📱 ป้าย QR Code รับคิวออนไลน์</div>
+      <p style="font-size: 14px; color: var(--text-muted); margin-bottom: 14px;">สำนักงานพัฒนาฝีมือแรงงานลำพูน (License DSD Lamphun)</p>
+      <div id="qr-canvas-holder" style="display: flex; justify-content: center; margin-bottom: 16px;"></div>
+      <div style="display: flex; gap: 8px; justify-content: center;">
+        <button onclick="window.print()" class="btn btn-primary">🖨 สั่งพิมพ์ป้าย</button>
+        <button id="btn-close-qr" class="btn btn-outline">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- แถบแจ้งเตือนด้านล่าง -->
+  <div id="toast-banner" class="toast-banner hidden"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
