@@ -102,6 +102,10 @@ const appState = {
   activeAdminTab: "general",
   isAdminViewOpen: false,
   currentAdminUser: null,
+  currentAdminRole: null,
+  editingAdminUid: null,
+  pendingConfirmCallback: null,
+  cachedThaiFemaleVoice: null,
   publicBoard: createEmptyPublicBoard(),
   adminBookings: [],
   adminList: [],
@@ -204,26 +208,44 @@ function calculateQueueWaitMetrics(ticket, board) {
  * 4. SPEECH & AUDIO SERVICE (เสียงประกาศผู้หญิงภาษาไทยฟังชัด + เสียงกระดิ่ง)
  * ========================================================================== */
 
-// คัดเลือกเสียงสังเคราะห์ผู้หญิงภาษาไทยที่ชัดที่สุดที่มีในอุปกรณ์
+// คัดเลือกเสียงสังเคราะห์ผู้หญิงภาษาไทยที่ชัดที่สุด และหลีกเลี่ยงเสียงผู้ชายอย่างเด็ดขาด
 function selectClearThaiFemaleVoice() {
   const voices = window.speechSynthesis.getVoices();
   const thaiVoices = voices.filter((voice) => voice.lang.toLowerCase().includes("th"));
   if (thaiVoices.length === 0) return null;
 
-  const preferredFemaleKeywords = ["premwadee", "kanya", "narisa", "female", "google ภาษาไทย"];
-  const maleExcludeKeywords = ["niwat", "pattara", "male"];
+  const femalePriorityKeywords = [
+    "premwadee",
+    "kanya",
+    "google ภาษาไทย",
+    "google thai",
+    "achara",
+    "narisa",
+    "female"
+  ];
+  const maleExcludeKeywords = ["pattara", "niwat", "male"];
 
-  const matchedPreferred = thaiVoices.find((voice) =>
-    preferredFemaleKeywords.some((keyword) => voice.name.toLowerCase().includes(keyword))
-  );
-  if (matchedPreferred) return matchedPreferred;
+  for (const keyword of femalePriorityKeywords) {
+    const matched = thaiVoices.find((voice) => voice.name.toLowerCase().includes(keyword));
+    if (matched) return matched;
+  }
 
-  const nonMaleVoice = thaiVoices.find((voice) =>
-    !maleExcludeKeywords.some((keyword) => voice.name.toLowerCase().includes(keyword))
+  return (
+    thaiVoices.find((voice) =>
+      !maleExcludeKeywords.some((keyword) => voice.name.toLowerCase().includes(keyword))
+    ) ?? null
   );
-  return nonMaleVoice ?? thaiVoices[0];
 }
 
+// โหลดรายชื่อเสียงผู้หญิงล่วงหน้าทันทีที่เบราว์เซอร์พร้อมใช้งาน
+function preloadThaiFemaleVoice() {
+  if (!("speechSynthesis" in window)) return;
+  const loadVoice = () => {
+    appState.cachedThaiFemaleVoice = selectClearThaiFemaleVoice();
+  };
+  loadVoice();
+  window.speechSynthesis.onvoiceschanged = loadVoice;
+}
 // แปลงรหัสคิวให้อ่านออกเสียงทีละตัวชัดเจน เช่น "A05" -> "เอ ศูนย์ ห้า"
 function formatQueueCodeForSpeech(queueCode) {
   return String(queueCode)
@@ -231,6 +253,28 @@ function formatQueueCodeForSpeech(queueCode) {
     .split("")
     .map((char) => PHONETIC_THAI_MAP[char] ?? char)
     .join(" ");
+}
+
+// ประกาศเรียกคิวด้วยเสียงผู้หญิงภาษาไทยที่ฟังชัดและนุ่มนวล
+function announceWithThaiFemaleVoice(messageText) {
+  if (!("speechSynthesis" in window)) return;
+  playNotificationChime();
+
+  const femaleVoice = appState.cachedThaiFemaleVoice || selectClearThaiFemaleVoice();
+  if (femaleVoice) {
+    appState.cachedThaiFemaleVoice = femaleVoice;
+  } else {
+    showToast("หมายเหตุ: เบราว์เซอร์นี้มีเฉพาะเสียงผู้ชาย แนะนำเปิดใน Microsoft Edge หรือ Google Chrome เพื่อใช้เสียงผู้หญิงชัดเจน");
+  }
+
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(messageText);
+  utterance.lang = "th-TH";
+  utterance.rate = 0.88;
+  utterance.pitch = 1.08;
+  if (femaleVoice) utterance.voice = femaleVoice;
+
+  setTimeout(() => window.speechSynthesis.speak(utterance), 350);
 }
 
 // เล่นเสียงกระดิ่งนำก่อนประกาศเรียกคิวผ่าน Web Audio API (ไม่พึ่งไฟล์เสียงภายนอก)
@@ -257,21 +301,14 @@ function playNotificationChime() {
   }
 }
 
-// ประกาศเรียกคิวด้วยเสียงผู้หญิงภาษาไทยที่ฟังชัดและนุ่มนวล
-function announceWithThaiFemaleVoice(messageText) {
+// โหลดรายชื่อเสียงผู้หญิงล่วงหน้าทันทีที่เบราว์เซอร์พร้อมใช้งาน
+function preloadThaiFemaleVoice() {
   if (!("speechSynthesis" in window)) return;
-  playNotificationChime();
-
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(messageText);
-  utterance.lang = "th-TH";
-  utterance.rate = 0.88;  // จังหวะพูดช้าลงเล็กน้อยเพื่อให้ผู้สูงอายุฟังชัดเจน
-  utterance.pitch = 1.08; // โทนเสียงผู้หญิงนุ่มนวล
-
-  const femaleVoice = selectClearThaiFemaleVoice();
-  if (femaleVoice) utterance.voice = femaleVoice;
-
-  setTimeout(() => window.speechSynthesis.speak(utterance), 350);
+  const loadVoice = () => {
+    appState.cachedThaiFemaleVoice = selectClearThaiFemaleVoice();
+  };
+  loadVoice();
+  window.speechSynthesis.onvoiceschanged = loadVoice;
 }
 
 /* ============================================================================
@@ -288,7 +325,7 @@ async function ensureCitizenAuthSession() {
 // ตรวจสอบว่าผู้ใช้ที่ล็อกอินอยู่มีสิทธิ์เป็นเจ้าหน้าที่ในตาราง admins หรือไม่
 async function verifyIsRegisteredAdmin(uid) {
   const snapshot = await get(ref(database, `admins/${uid}`));
-  return snapshot.exists();
+  return snapshot.exists() ? snapshot.val() : null;
 }
 
 // จองหมายเลขคิวแบบ Atomic Transaction ป้องกันเลขคิวชนกันและคุมโควตา 30 / 20 คิว
@@ -296,6 +333,14 @@ async function reserveQueueSlot(queueTypeKey, citizenInfo, isWalkIn = false) {
   const user = await ensureCitizenAuthSession();
   const typeConfig = QUEUE_TYPES[queueTypeKey];
   const countersBasePath = `public_board/${appState.todayKey}/counters`;
+
+  // ป้องกันการกดจองซ้ำด้วยเบอร์โทรเดิมในวันเดียวกัน (ยกเว้นคิว Walk-in ที่เจ้าหน้าที่ออกให้)
+  if (!isWalkIn) {
+    const existingTicket = await findTicketByPhone(citizenInfo.phone);
+    if (existingTicket) {
+      throw new Error(`เบอร์โทรศัพท์นี้รับคิวไปแล้ว (${existingTicket.queue_code}) กรุณาใช้ปุ่ม "ค้นหาคิวเดิมด้วยเบอร์โทร"`);
+    }
+  }
 
   // ขั้นที่ 1: จองสิทธิ์โควตาหลัก (ประชาชน 30 คิว หรือ สัมภาษณ์รวม 20 คิว)
   const quotaResult = await runTransaction(ref(database, `${countersBasePath}/${typeConfig.quotaKey}`), (currentVal) => {
@@ -365,7 +410,20 @@ async function callNextWaitingQueue(queueTypeKey) {
     .filter((item) => item.queue_type === queueTypeKey && item.status === "waiting")
     .sort((a, b) => a.order_number - b.order_number);
 
+  const currentlyServing = appState.adminBookings.filter(
+    (item) => item.queue_type === queueTypeKey && item.status === "serving"
+  );
+
   if (waitingList.length === 0) {
+    if (currentlyServing.length > 0) {
+      const finishUpdates = {};
+      currentlyServing.forEach((item) => {
+        finishUpdates[`private_bookings/${appState.todayKey}/${item.booking_id}/status`] = "completed";
+      });
+      await update(ref(database), finishUpdates);
+      showToast("ปิดสถานะคิวปัจจุบันเป็นเสร็จสิ้นบริการแล้ว (ไม่มีคิวถัดไปรออยู่)");
+      return;
+    }
     showToast("ไม่มีคิวที่รอเรียกในประเภทนี้แล้วครับ");
     return;
   }
@@ -630,25 +688,52 @@ function renderAdminQueueTable() {
         <td>${item.is_walk_in ? "Walk-in" : "QR ออนไลน์"}</td>
         <td><strong>${STATUS_LABEL_MAP[item.status] ?? item.status}</strong></td>
         <td>
-          ${item.status === "waiting" ? `<button class="btn btn-outline" style="padding:4px 10px; font-size:12px;" data-skip-id="${item.booking_id}">ข้ามคิว</button>` : "-"}
+          ${item.status === "serving" ? `<button class="btn btn-success" style="padding:4px 10px; font-size:12px;" data-complete-id="${item.booking_id}">✔ เสร็จสิ้นบริการ</button>` : ""}
+          ${item.status === "waiting" ? `<button class="btn btn-outline" style="padding:4px 10px; font-size:12px;" data-skip-id="${item.booking_id}">ข้ามคิว</button>` : ""}
+          ${item.status !== "serving" && item.status !== "waiting" ? "-" : ""}
         </td>
       </tr>
     `)
     .join("");
 }
 
-// วาดรายชื่อเจ้าหน้าที่ผู้ดูแลระบบทั้งหมด
+// วาดรายชื่อเจ้าหน้าที่ผู้ดูแลระบบ พร้อมปุ่มแก้ไข/ลบ Staff เฉพาะผู้ดูแลหลัก (super_admin)
 function renderAdminListTable() {
   const tbody = document.getElementById("admin-list-tbody");
+  const isSuperAdmin = appState.currentAdminRole === "super_admin";
+
   tbody.innerHTML = appState.adminList
-    .map((admin) => `
-      <tr>
-        <td>${escapeHtml(admin.display_name || "-")}</td>
-        <td>${escapeHtml(admin.email)}</td>
-        <td>${escapeHtml(admin.role || "staff")}</td>
-      </tr>
-    `)
+    .map((admin) => {
+      const isTargetStaff = admin.role !== "super_admin";
+      const actionHtml =
+        isSuperAdmin && isTargetStaff
+          ? `
+            <button class="btn btn-outline" style="padding:4px 10px; font-size:12px; margin-right:4px;" data-edit-admin-uid="${escapeHtml(admin.admin_uid)}">✏️ แก้ไข</button>
+            <button class="btn btn-danger" style="padding:4px 10px; font-size:12px;" data-delete-admin-uid="${escapeHtml(admin.admin_uid)}">🗑 ลบ</button>
+          `
+          : "-";
+
+      return `
+        <tr>
+          <td>${escapeHtml(admin.display_name || "-")}</td>
+          <td>${escapeHtml(admin.email)}</td>
+          <td>${admin.role === "super_admin" ? "แอดมินหลัก (super_admin)" : "เจ้าหน้าที่ (staff)"}</td>
+          <td>${actionHtml}</td>
+        </tr>
+      `;
+    })
     .join("");
+}
+
+// เปิดหน้าต่าง Popup ยืนยันก่อนแก้ไขหรือลบเจ้าหน้าที่
+function openConfirmActionModal(titleText, messageText, confirmButtonText, isDanger, onConfirm) {
+  document.getElementById("confirm-modal-title").textContent = titleText;
+  document.getElementById("confirm-modal-message").textContent = messageText;
+  const okBtn = document.getElementById("btn-confirm-modal-ok");
+  okBtn.textContent = confirmButtonText;
+  okBtn.className = `btn ${isDanger ? "btn-danger" : "btn-primary"} btn-full`;
+  appState.pendingConfirmCallback = onConfirm;
+  document.getElementById("confirm-action-modal").classList.remove("hidden");
 }
 
 /* ============================================================================
@@ -857,13 +942,21 @@ function bindEventListeners() {
     showToast(`อัปเดตเวลารอเฉลี่ยเป็น ${minutes} นาที/คิว แล้ว`);
   });
 
-  // ข้ามคิวรายบุคคลจากตาราง
+ // จัดการปุ่มเสร็จสิ้นบริการ และปุ่มข้ามคิวรายบุคคล (รองรับทั้ง QR ออนไลน์และ Walk-in)
   document.getElementById("admin-queue-tbody").addEventListener("click", async (event) => {
+    const completeBtn = event.target.closest("button[data-complete-id]");
+    if (completeBtn) {
+      const bookingId = completeBtn.dataset.completeId;
+      await update(ref(database, `private_bookings/${appState.todayKey}/${bookingId}`), { status: "completed" });
+      return showToast("บันทึกสถานะเสร็จสิ้นบริการเรียบร้อยแล้ว");
+    }
+
     const skipBtn = event.target.closest("button[data-skip-id]");
-    if (!skipBtn) return;
-    const bookingId = skipBtn.dataset.skipId;
-    await update(ref(database, `private_bookings/${appState.todayKey}/${bookingId}`), { status: "skipped" });
-    showToast("ปรับสถานะเป็นข้ามคิวเรียบร้อย");
+    if (skipBtn) {
+      const bookingId = skipBtn.dataset.skipId;
+      await update(ref(database, `private_bookings/${appState.todayKey}/${bookingId}`), { status: "skipped" });
+      return showToast("ปรับสถานะเป็นข้ามคิวเรียบร้อย");
+    }
   });
 
   // เพิ่มบัญชี Admin ใหม่
@@ -894,13 +987,106 @@ function bindEventListeners() {
     document.getElementById("qr-modal").classList.add("hidden");
   });
 
-  // รีเซ็ตคิววันนี้ทั้งหมด
+  // รีเซ็ตคิววันนี้ทั้งหมด (ลบทั้งบน Firebase และบัตรคิวที่ค้างในเครื่อง)
   document.getElementById("btn-reset-today").addEventListener("click", async () => {
     if (!confirm("ยืนยันการล้างข้อมูลคิวทั้งหมดของวันนี้? (แนะนำให้ส่งออก Excel ก่อน)")) return;
-    await set(ref(database, `public_board/${appState.todayKey}`), createEmptyPublicBoard());
-    await set(ref(database, `private_bookings/${appState.todayKey}`), null);
-    await set(ref(database, `phone_lookup/${appState.todayKey}`), null);
-    showToast("รีเซ็ตคิววันนี้กลับเป็นเริ่มต้นแล้ว");
+    try {
+      await set(ref(database, `public_board/${appState.todayKey}`), createEmptyPublicBoard());
+      await set(ref(database, `private_bookings/${appState.todayKey}`), null);
+      await set(ref(database, `phone_lookup/${appState.todayKey}`), null);
+
+      localStorage.removeItem(`dsd_ticket_${appState.todayKey}`);
+      appState.myTicket = null;
+      appState.lastNotifiedSignature = "";
+      renderCitizenTicket();
+      showToast("รีเซ็ตล้างคิววันนี้ทั้งหมดเรียบร้อยแล้ว");
+    } catch (error) {
+      showToast(`ไม่สามารถรีเซ็ตคิวได้: ${error.message}`);
+    }
+    
+  });
+
+  // ปุ่มดวงตาแสดง/ซ่อนรหัสผ่านตอนสร้างเจ้าหน้าที่ Admin (Staff)
+  document.getElementById("btn-toggle-new-admin-pw").addEventListener("click", () => {
+    const pwInput = document.getElementById("new-admin-password");
+    const toggleBtn = document.getElementById("btn-toggle-new-admin-pw");
+    const isHidden = pwInput.type === "password";
+    pwInput.type = isHidden ? "text" : "password";
+    toggleBtn.textContent = isHidden ? "🙈" : "👁️";
+  });
+
+  // กดปุ่มแก้ไข หรือ ลบ เจ้าหน้าที่ (Staff) ในตาราง (เฉพาะ super_admin)
+  document.getElementById("admin-list-tbody").addEventListener("click", (event) => {
+    if (appState.currentAdminRole !== "super_admin") return;
+
+    const editBtn = event.target.closest("button[data-edit-admin-uid]");
+    if (editBtn) {
+      const targetAdmin = appState.adminList.find((a) => a.admin_uid === editBtn.dataset.editAdminUid);
+      if (!targetAdmin) return;
+      appState.editingAdminUid = targetAdmin.admin_uid;
+      document.getElementById("edit-admin-email-display").value = targetAdmin.email;
+      document.getElementById("edit-admin-name-input").value = targetAdmin.display_name || "";
+      document.getElementById("edit-admin-modal").classList.remove("hidden");
+      return;
+    }
+
+    const deleteBtn = event.target.closest("button[data-delete-admin-uid]");
+    if (deleteBtn) {
+      const targetAdmin = appState.adminList.find((a) => a.admin_uid === deleteBtn.dataset.deleteAdminUid);
+      if (!targetAdmin) return;
+      openConfirmActionModal(
+        "⚠️ ยืนยันการลบเจ้าหน้าที่",
+        `คุณต้องการลบสิทธิ์เจ้าหน้าที่ "${targetAdmin.display_name}" (${targetAdmin.email}) จริงหรือไม่?`,
+        "ยืนยันการลบ",
+        true,
+        async () => {
+          await set(ref(database, `admins/${targetAdmin.admin_uid}`), null);
+          showToast(`ลบสิทธิ์เจ้าหน้าที่ ${targetAdmin.email} เรียบร้อยแล้ว`);
+        }
+      );
+    }
+  });
+
+  // ปุ่มบันทึกในหน้าต่างแก้ไขเจ้าหน้าที่ (เด้ง Popup ยืนยันก่อนบันทึกจริง)
+  document.getElementById("btn-save-edit-admin").addEventListener("click", () => {
+    const newName = document.getElementById("edit-admin-name-input").value.trim();
+    const targetEmail = document.getElementById("edit-admin-email-display").value;
+    if (!newName) return showToast("กรุณาระบุชื่อเจ้าหน้าที่");
+
+    document.getElementById("edit-admin-modal").classList.add("hidden");
+    openConfirmActionModal(
+      "✏️ ยืนยันการแก้ไขข้อมูล",
+      `คุณต้องการแก้ไขชื่อเจ้าหน้าที่ (${targetEmail}) เป็น "${newName}" จริงหรือไม่?`,
+      "ยืนยันการแก้ไข",
+      false,
+      async () => {
+        await update(ref(database, `admins/${appState.editingAdminUid}`), { display_name: newName });
+        showToast("แก้ไขข้อมูลเจ้าหน้าที่เรียบร้อยแล้ว");
+      }
+    );
+  });
+
+  document.getElementById("btn-close-edit-admin").addEventListener("click", () => {
+    document.getElementById("edit-admin-modal").classList.add("hidden");
+  });
+
+  // ปุ่มยืนยัน / ยกเลิก ใน Popup แจ้งเตือน
+  document.getElementById("btn-confirm-modal-ok").addEventListener("click", async () => {
+    document.getElementById("confirm-action-modal").classList.add("hidden");
+    if (typeof appState.pendingConfirmCallback === "function") {
+      try {
+        await appState.pendingConfirmCallback();
+      } catch (error) {
+        showToast(`ดำเนินการไม่สำเร็จ: ${error.message}`);
+      } finally {
+        appState.pendingConfirmCallback = null;
+      }
+    }
+  });
+
+  document.getElementById("btn-confirm-modal-cancel").addEventListener("click", () => {
+    appState.pendingConfirmCallback = null;
+    document.getElementById("confirm-action-modal").classList.add("hidden");
   });
 }
 
@@ -913,19 +1099,25 @@ function bootstrapApplication() {
   });
 
   restoreMyTicketFromStorage();
+  preloadThaiFemaleVoice();
   bindEventListeners();
   subscribePublicBoardRealtime();
 
   // ติดตามสถานะล็อกอินเพื่อเปิดสิทธิ์หลังบ้านเฉพาะแอดมินที่ผ่านการยืนยันแล้ว
   onAuthStateChanged(auth, async (user) => {
-    if (user && !user.isAnonymous && (await verifyIsRegisteredAdmin(user.uid))) {
+    const adminProfile = user && !user.isAnonymous ? await verifyIsRegisteredAdmin(user.uid) : null;
+    if (adminProfile) {
       appState.currentAdminUser = user;
-      document.getElementById("logged-in-admin-email").textContent = user.email;
+      appState.currentAdminRole = adminProfile.role || "staff";
+      const roleLabel = appState.currentAdminRole === "super_admin" ? "แอดมินหลัก" : "เจ้าหน้าที่";
+      document.getElementById("logged-in-admin-email").textContent = `${user.email} (${roleLabel})`;
+      document.getElementById("create-admin-form").classList.toggle("hidden", appState.currentAdminRole !== "super_admin");
       document.getElementById("admin-login-card").classList.add("hidden");
       document.getElementById("admin-dashboard").classList.remove("hidden");
       subscribeAdminDataRealtime();
     } else {
       appState.currentAdminUser = null;
+      appState.currentAdminRole = null;
       document.getElementById("admin-login-card").classList.remove("hidden");
       document.getElementById("admin-dashboard").classList.add("hidden");
     }

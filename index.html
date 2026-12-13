@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>License DSD Lamphun | ระบบจองคิวออนไลน์ สำนักงานพัฒนาฝีมือแรงงานลำพูน</title>
+  <link rel="icon" type="image/png" href="./logo.png">
+  <link rel="apple-touch-icon" href="./logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <!-- ไลบรารีสำหรับสร้างไฟล์ Excel (.xlsx) และสร้างป้าย QR Code -->
@@ -57,21 +59,46 @@
       flex-wrap: wrap;
     }
     .brand-group { display: flex; align-items: center; gap: 14px; }
-    .logo-placeholder {
-      width: 52px;
-      height: 52px;
+    .logo-wrapper {
+      width: 56px;
+      height: 56px;
       border-radius: 50%;
       background: #ffffff;
       border: 2px solid var(--dsd-gold-main);
-      color: var(--dsd-purple-dark);
+      padding: 4px;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      font-weight: 800;
-      font-size: 11px;
-      line-height: 1.1;
+      overflow: hidden;
       flex-shrink: 0;
+    }
+    .gov-logo {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    @media (max-width: 480px) {
+      .logo-wrapper { width: 46px; height: 46px; }
+      .brand-title h1 { font-size: 16px; }
+    }
+    .password-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .password-input-wrap input {
+      padding-right: 44px;
+    }
+    .password-toggle-btn {
+      position: absolute;
+      right: 8px;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      font-size: 18px;
+      padding: 4px 6px;
+      line-height: 1;
     }
     .brand-title h1 { font-size: 18px; font-weight: 800; }
     .brand-title p { font-size: 13px; color: #f6e7b8; }
@@ -377,9 +404,8 @@
   <header class="gov-header">
     <div class="header-inner">
       <div class="brand-group">
-        <div class="logo-placeholder" title="พื้นที่วางโลโก้หน่วยงาน">
-          <span>LOGO</span>
-          <span>DSD</span>
+        <div class="logo-wrapper">
+          <img src="./logo.png" alt="โลโก้สำนักงานพัฒนาฝีมือแรงงานลำพูน" class="gov-logo">
         </div>
         <div class="brand-title">
           <h1>สำนักงานพัฒนาฝีมือแรงงานลำพูน</h1>
@@ -573,7 +599,10 @@
             </div>
             <div class="form-group">
               <label for="new-admin-password">รหัสผ่านเริ่มต้น (อย่างน้อย 6 ตัวอักษร)</label>
-              <input id="new-admin-password" type="password" minlength="6" placeholder="กำหนดรหัสผ่าน" required>
+              <div class="password-input-wrap">
+                <input id="new-admin-password" type="password" minlength="6" placeholder="กำหนดรหัสผ่าน" required>
+                <button type="button" id="btn-toggle-new-admin-pw" class="password-toggle-btn" title="แสดง/ซ่อนรหัสผ่าน" aria-label="แสดงหรือซ่อนรหัสผ่าน">👁️</button>
+              </div>
             </div>
             <div class="form-group" style="display: flex; align-items: flex-end;">
               <button type="submit" class="btn btn-primary btn-full">➕ เพิ่มบัญชี Admin</button>
@@ -587,6 +616,7 @@
                   <th>ชื่อเจ้าหน้าที่</th>
                   <th>อีเมล</th>
                   <th>สิทธิ์</th>
+                  <th>จัดการ</th>
                 </tr>
               </thead>
               <tbody id="admin-list-tbody"></tbody>
@@ -629,6 +659,37 @@
     </div>
   </div>
 
+  <!-- หน้าต่าง Modal: แก้ไขข้อมูลเจ้าหน้าที่ (เฉพาะ Admin หลัก) -->
+  <div id="edit-admin-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="section-title">✏️ แก้ไขข้อมูลเจ้าหน้าที่ (Staff)</div>
+      <div class="form-group" style="margin-bottom: 10px;">
+        <label>อีเมลเจ้าหน้าที่</label>
+        <input id="edit-admin-email-display" type="text" disabled style="background: #f3f4f6;">
+      </div>
+      <div class="form-group" style="margin-bottom: 16px;">
+        <label for="edit-admin-name-input">ชื่อเจ้าหน้าที่ *</label>
+        <input id="edit-admin-name-input" type="text" placeholder="ระบุชื่อเจ้าหน้าที่ใหม่">
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <button id="btn-save-edit-admin" class="btn btn-primary btn-full">บันทึกการแก้ไข</button>
+        <button id="btn-close-edit-admin" class="btn btn-outline">ยกเลิก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- หน้าต่าง Popup: ยืนยันก่อนแก้ไขหรือลบเจ้าหน้าที่จริง -->
+  <div id="confirm-action-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="section-title" id="confirm-modal-title">⚠️ ยืนยันการดำเนินการ</div>
+      <p id="confirm-modal-message" style="font-size: 15px; margin-bottom: 18px; color: var(--text-main);"></p>
+      <div style="display: flex; gap: 8px;">
+        <button id="btn-confirm-modal-ok" class="btn btn-danger btn-full">ยืนยัน</button>
+        <button id="btn-confirm-modal-cancel" class="btn btn-outline">ยกเลิก</button>
+      </div>
+    </div>
+  </div>
+  
   <!-- แถบแจ้งเตือนด้านล่าง -->
   <div id="toast-banner" class="toast-banner hidden"></div>
 
