@@ -370,7 +370,30 @@ function playNotificationChime(mode = "near") {
 }
 
 // ปลดล็อกเสียง พูด และแจ้งเตือนบนมือถือภายในจังหวะกดปุ่มของผู้ใช้ (User Gesture)
-function unlockDeviceAlerts({ playTestTone = false, speakMessage = "" } = {}) {
+async function requestScreenWakeLock() {
+  try {
+    if ("wakeLock" in navigator && !appState.wakeLockSentinel) {
+      appState.wakeLockSentinel = await navigator.wakeLock.request("screen");
+      appState.wakeLockSentinel.addEventListener("release", () => {
+        appState.wakeLockSentinel = null;
+      });
+    }
+  } catch {
+    // ข้ามบนอุปกรณ์หรือโหมดประหยัดพลังงานที่ไม่รองรับ Wake Lock
+  }
+}
+
+function releaseScreenWakeLock() {
+  try {
+    if (appState.wakeLockSentinel) {
+      appState.wakeLockSentinel.release();
+      appState.wakeLockSentinel = null;
+    }
+  } catch {}
+}
+
+// ปลดล็อกเสียง พูด ป้ายแจ้งเตือนของระบบปฏิบัติการ และกันหน้าจอดับในจังหวะกดปุ่มของผู้ใช้
+async function unlockDeviceAlerts({ playTestTone = false, speakMessage = "", requestOsBanner = false } = {}) {
   appState.audioUnlocked = true;
   ensureAudioContextReady();
   playNotificationChime(playTestTone ? "near" : "unlock");
@@ -391,17 +414,37 @@ function unlockDeviceAlerts({ playTestTone = false, speakMessage = "" } = {}) {
         warmUp.voice = voice;
       }
       window.speechSynthesis.speak(warmUp);
-    } catch {
-      // ข้ามหากเบราว์เซอร์ไม่รองรับ SpeechSynthesis
-    }
-  }
-
-  // ขอสิทธิ์ System Notification หากอุปกรณ์รองรับ (Android Chrome / Desktop)
-  if ("Notification" in window && Notification.permission === "default") {
-    Notification.requestPermission().catch(() => {});
+    } catch {}
   }
 
   updateCitizenAlertButtonUI();
+
+  if (appState.isTvMode) return;
+
+  // เปิดระบบป้องกันหน้าจอดับอัตโนมัติระหว่างรอคิว
+  requestScreenWakeLock();
+
+  // ขออนุญาตแสดงป้ายแจ้งเตือน (OS Banner Notification) บนมือถือ/คอมพิวเตอร์
+  if ("Notification" in window) {
+    if (Notification.permission === "default") {
+      try {
+        const permission = await Notification.requestPermission();
+        if (requestOsBanner) {
+          if (permission === "granted") {
+            showToast("อนุญาตป้ายแจ้งเตือน เสียง และระบบสั่นเรียบร้อยแล้ว");
+          } else if (permission === "denied") {
+            showToast("ระบบถูกบล็อกป้ายแจ้งเตือน กรุณาเปิดสิทธิ์แจ้งเตือนที่การตั้งค่าเบราว์เซอร์");
+          }
+        }
+      } catch {}
+    } else if (requestOsBanner && Notification.permission === "denied") {
+      showToast("ป้ายแจ้งเตือนถูกปิดกั้นอยู่ กรุณากดรูปกุญแจข้างแถบเว็บเพื่อเปิดสิทธิ์ 'การแจ้งเตือน'");
+    } else if (requestOsBanner && Notification.permission === "granted") {
+      showToast("เปิดป้ายแจ้งเตือนบนหน้าจอ เสียง และระบบสั่นเรียบร้อยแล้ว");
+    }
+  } else if (requestOsBanner) {
+    showToast("เปิดเสียงและสั่นแล้ว (บน iPhone หากต้องการป้ายแจ้งเตือน ให้กดแชร์ > เพิ่มไปยังหน้าจอโฮม)");
+  }
 }
 
 async function sendSystemNotification(title, body) {
@@ -413,21 +456,24 @@ async function sendSystemNotification(title, body) {
     badge: "./logo.png",
     tag: "dsd-lamphun-queue-alert",
     renotify: true,
-    vibrate: [400, 150, 400],
+    requireInteraction: true,
+    vibrate: [400, 150, 400, 150, 600],
     data: { url: window.location.href }
   };
 
   try {
     if ("serviceWorker" in navigator) {
-      const registration = await navigator.serviceWorker.ready;
-      if (registration && registration.showNotification) {
+      const registration = await navigator.serviceWorker.getRegistration();
+      if (registration && typeof registration.showNotification === "function") {
         await registration.showNotification(title, options);
         return;
       }
     }
     new Notification(title, options);
   } catch {
-    // ข้ามบนอุปกรณ์ที่ไม่รองรับ System Notification
+    try {
+      new Notification(title, options);
+    } catch {}
   }
 }
 
@@ -1525,13 +1571,13 @@ function bindEventListeners() {
     }
   });
 
-  // ปุ่มเปิดเสียง/สั่นแจ้งเตือนบนบัตรคิว + ปุ่มบันทึกภาพบัตรคิว
+  // ปุ่มเปิดเสียง/สั่น/ป้ายแจ้งเตือนบนบัตรคิว + ปุ่มบันทึกภาพบัตรคิว
   document.getElementById("btn-enable-audio").addEventListener("click", () => {
     unlockDeviceAlerts({
       playTestTone: true,
+      requestOsBanner: true,
       speakMessage: "เปิดแจ้งเตือนเสียงและระบบสั่นเรียบร้อยแล้วค่ะ ระบบจะแจ้งเตือนทันทีเมื่อใกล้ถึงคิวของท่าน"
     });
-    showToast("เปิดระบบแจ้งเตือนเสียงและสั่นแล้ว (กรุณาเปิดหน้านี้ค้างไว้ขณะรอคิว)");
   });
 
   document.getElementById("btn-save-ticket-image").addEventListener("click", () => {
@@ -1842,6 +1888,16 @@ function updateHeaderDateTime() {
 
 function bootstrapApplication() {
   preloadThaiFemaleVoice();
+
+  if ("serviceWorker" in navigator && !appState.isTvMode) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && appState.audioUnlocked && appState.myTicket) {
+      requestScreenWakeLock();
+    }
+  });
 
   if ("serviceWorker" in navigator && !appState.isTvMode) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
