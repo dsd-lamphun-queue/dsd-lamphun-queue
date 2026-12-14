@@ -84,6 +84,19 @@ const PHONETIC_THAI_MAP = {
   "A": "เอ", "B": "บี", "M": "เอ็ม"
 };
 
+const SVG_ICONS = {
+  eye: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  eyeOff: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`,
+  clock: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+  check: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+  restore: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>`,
+  arrowLeft: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>`,
+  lock: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+  bell: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`,
+  bellActive: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/><path d="M22 8c0-2.3-.8-4.3-2-6"/></svg>`,
+  volume: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`
+};
+
 const NEAR_QUEUE_THRESHOLD = 2;
 const CLOCK_REFRESH_INTERVAL_MS = 15000;
 
@@ -97,6 +110,10 @@ const auth = getAuth(firebaseApp);
 
 const appState = {
   todayKey: getTodayDateKey(),
+  isTvMode: new URLSearchParams(window.location.search).get("tv") === "1",
+  tvAudioEnabled: false,
+  tvBoardInitialized: false,
+  prevTvServingCodes: {},
   selectedBookingType: "general",
   activeAdminTab: "general",
   adminSearchQuery: "",
@@ -112,13 +129,20 @@ const appState = {
   adminBookings: [],
   adminList: [],
   myTicket: null,
+  renderedTicketQrKey: "",
   audioUnlocked: false,
-  lastNotifiedSignature: ""
+  lastNotifiedSignature: "",
+  lastTurnSpeechText: "",
+  repeatAlertTimer: null
 };
 
 /* ============================================================================
  * 3. PURE UTILITIES
  * ========================================================================== */
+
+function getCleanBaseUrl() {
+  return window.location.href.split("#")[0].split("?")[0];
+}
 
 function getTodayDateKey() {
   return new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Bangkok" });
@@ -133,10 +157,11 @@ function formatThaiDateShort() {
   });
 }
 
-function formatThaiClockNow() {
+function formatThaiClockNow(withSeconds = false) {
   return new Date().toLocaleTimeString("th-TH", {
     hour: "2-digit",
     minute: "2-digit",
+    ...(withSeconds ? { second: "2-digit" } : {}),
     hour12: false,
     timeZone: "Asia/Bangkok"
   });
@@ -203,7 +228,6 @@ function isQuotaFullForType(queueTypeKey, board = appState.publicBoard) {
   return used >= type.maxDailyQuota;
 }
 
-// คำนวณสถานะคิวและรองรับกรณีคิวถูกเรียกซ้ำ/คืนคิว หรือกดเสร็จสิ้นบริการแล้ว
 function calculateQueueWaitMetrics(ticket, board) {
   const typeConfig = QUEUE_TYPES[ticket.queue_type];
   const currentServingOrder = board.serving?.[ticket.queue_type] ?? 0;
@@ -234,10 +258,11 @@ function calculateQueueWaitMetrics(ticket, board) {
 }
 
 /* ============================================================================
- * 4. SPEECH & AUDIO SERVICE (ใช้ Shared AudioContext ป้องกันเสียงดับ)
+ * 4. SPEECH, CHIME, VIBRATION & NOTIFICATION SERVICE
  * ========================================================================== */
 
 function selectClearThaiFemaleVoice() {
+  if (!("speechSynthesis" in window)) return null;
   const voices = window.speechSynthesis.getVoices();
   const thaiVoices = voices.filter((voice) => voice.lang.toLowerCase().includes("th"));
   if (thaiVoices.length === 0) return null;
@@ -276,53 +301,157 @@ function formatQueueCodeForSpeech(queueCode) {
     .join(" ");
 }
 
-function playNotificationChime() {
+function ensureAudioContextReady() {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
     if (!appState.sharedAudioCtx || appState.sharedAudioCtx.state === "closed") {
       appState.sharedAudioCtx = new AudioCtx();
     }
-    const audioCtx = appState.sharedAudioCtx;
-    if (audioCtx.state === "suspended") {
-      audioCtx.resume();
+    if (appState.sharedAudioCtx.state === "suspended") {
+      appState.sharedAudioCtx.resume();
     }
-
-    const notes = [880, 1174.66];
-    notes.forEach((frequency, index) => {
-      const oscillator = audioCtx.createOscillator();
-      const gainNode = audioCtx.createGain();
-      const startTime = audioCtx.currentTime + index * 0.18;
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(frequency, startTime);
-      gainNode.gain.setValueAtTime(0.18, startTime);
-      gainNode.gain.exponentialRampToValueAtTime(0.001, startTime + 0.45);
-      oscillator.connect(gainNode);
-      gainNode.connect(audioCtx.destination);
-      oscillator.start(startTime);
-      oscillator.stop(startTime + 0.45);
-    });
+    return appState.sharedAudioCtx;
   } catch {
-    // ข้ามหากเบราว์เซอร์บล็อกเสียงก่อนมีการโต้ตอบ
+    return null;
   }
 }
 
-function announceWithThaiFemaleVoice(messageText) {
-  if (!("speechSynthesis" in window)) return;
-  playNotificationChime();
+// สั่นอุปกรณ์ตามมาตรฐาน (รองรับมือถือ Android / เบราว์เซอร์ที่อนุญาต)
+function triggerDeviceVibration(pattern) {
+  try {
+    if ("vibrate" in navigator) {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    // ข้ามบนอุปกรณ์ที่ไม่รองรับ Vibration API (เช่น iOS Safari)
+  }
+}
 
-  const femaleVoice = appState.cachedThaiFemaleVoice || selectClearThaiFemaleVoice();
-  if (femaleVoice) {
-    appState.cachedThaiFemaleVoice = femaleVoice;
+// เล่นเสียงกระดิ่งหลายรูปแบบผ่าน Web Audio API (ทำงานได้แม้เครื่องไม่มีเสียงพูดภาษาไทย)
+function playNotificationChime(mode = "near") {
+  const audioCtx = ensureAudioContextReady();
+  if (!audioCtx) return;
+
+  try {
+    const sequences = {
+      unlock: [{ freq: 880, delay: 0, dur: 0.16, vol: 0.1 }],
+      near: [
+        { freq: 880, delay: 0, dur: 0.35, vol: 0.22 },
+        { freq: 1174.66, delay: 0.18, dur: 0.45, vol: 0.22 }
+      ],
+      serving: [
+        { freq: 1046.5, delay: 0, dur: 0.24, vol: 0.28 },
+        { freq: 1318.51, delay: 0.18, dur: 0.24, vol: 0.28 },
+        { freq: 1567.98, delay: 0.36, dur: 0.5, vol: 0.3 },
+        { freq: 1046.5, delay: 1.0, dur: 0.24, vol: 0.28 },
+        { freq: 1318.51, delay: 1.18, dur: 0.24, vol: 0.28 },
+        { freq: 1567.98, delay: 1.36, dur: 0.55, vol: 0.3 }
+      ]
+    };
+
+    const notes = sequences[mode] ?? sequences.near;
+    notes.forEach(({ freq, delay, dur, vol }) => {
+      const oscillator = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+      const startTime = audioCtx.currentTime + delay;
+      oscillator.type = mode === "serving" ? "triangle" : "sine";
+      oscillator.frequency.setValueAtTime(freq, startTime);
+      gainNode.gain.setValueAtTime(vol, startTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.001, startTime + dur);
+      oscillator.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      oscillator.start(startTime);
+      oscillator.stop(startTime + dur);
+    });
+  } catch {
+    // ข้ามกรณีระบบเสียงไม่พร้อม
+  }
+}
+
+// ปลดล็อกเสียง พูด และแจ้งเตือนบนมือถือภายในจังหวะกดปุ่มของผู้ใช้ (User Gesture)
+function unlockDeviceAlerts({ playTestTone = false, speakMessage = "" } = {}) {
+  appState.audioUnlocked = true;
+  ensureAudioContextReady();
+  playNotificationChime(playTestTone ? "near" : "unlock");
+  triggerDeviceVibration(playTestTone ? [120, 80, 120] : 50);
+
+  // อุ่นเครื่อง SpeechSynthesis ในจังหวะกดปุ่มเพื่อให้ iOS / Android ยอมพูดเมื่อถึงคิวภายหลัง
+  if ("speechSynthesis" in window) {
+    try {
+      window.speechSynthesis.cancel();
+      const warmUp = new SpeechSynthesisUtterance(speakMessage || " ");
+      warmUp.lang = "th-TH";
+      warmUp.volume = speakMessage ? 1 : 0;
+      warmUp.rate = 0.9;
+      warmUp.pitch = 1.08;
+      const voice = appState.cachedThaiFemaleVoice || selectClearThaiFemaleVoice();
+      if (voice) {
+        appState.cachedThaiFemaleVoice = voice;
+        warmUp.voice = voice;
+      }
+      window.speechSynthesis.speak(warmUp);
+    } catch {
+      // ข้ามหากเบราว์เซอร์ไม่รองรับ SpeechSynthesis
+    }
   }
 
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(messageText);
-  utterance.lang = "th-TH";
-  utterance.rate = 0.88;
-  utterance.pitch = 1.08;
-  if (femaleVoice) utterance.voice = femaleVoice;
+  // ขอสิทธิ์ System Notification หากอุปกรณ์รองรับ (Android Chrome / Desktop)
+  if ("Notification" in window && Notification.permission === "default") {
+    Notification.requestPermission().catch(() => {});
+  }
 
-  setTimeout(() => window.speechSynthesis.speak(utterance), 350);
+  updateCitizenAlertButtonUI();
+}
+
+function sendSystemNotification(title, body) {
+  try {
+    if ("Notification" in window && Notification.permission === "granted") {
+      new Notification(title, {
+        body,
+        icon: "./logo.png",
+        tag: "dsd-lamphun-queue-alert",
+        renotify: true
+      });
+    }
+  } catch {
+    // ข้ามบนเบราว์เซอร์ที่ไม่อนุญาต Notification constructor โดยตรง
+  }
+}
+
+function announceWithThaiFemaleVoice(messageText, chimeMode = "near") {
+  playNotificationChime(chimeMode);
+  if (!("speechSynthesis" in window)) return;
+
+  const femaleVoice = appState.cachedThaiFemaleVoice || selectClearThaiFemaleVoice();
+  if (femaleVoice) appState.cachedThaiFemaleVoice = femaleVoice;
+
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(messageText);
+    utterance.lang = "th-TH";
+    utterance.rate = 0.88;
+    utterance.pitch = 1.08;
+    if (femaleVoice) utterance.voice = femaleVoice;
+
+    const speechDelay = chimeMode === "serving" ? 850 : 380;
+    setTimeout(() => {
+      try {
+        window.speechSynthesis.resume();
+        window.speechSynthesis.speak(utterance);
+      } catch {}
+    }, speechDelay);
+  } catch {
+    // ยังคงมีเสียงกระดิ่ง Web Audio แจ้งเตือนแทน
+  }
+}
+
+function stopRepeatingTurnAlert() {
+  if (appState.repeatAlertTimer) {
+    clearInterval(appState.repeatAlertTimer);
+    appState.repeatAlertTimer = null;
+  }
+  triggerDeviceVibration(0);
 }
 
 /* ============================================================================
@@ -464,7 +593,7 @@ function announceCalledBooking(booking) {
   const spokenCode = formatQueueCodeForSpeech(booking.queue_code);
   const lastNameSpoken = booking.last_name && booking.last_name !== "-" ? ` ${booking.last_name}` : "";
   const speechText = `ขอเชิญหมายเลข ${spokenCode} คุณ ${booking.first_name}${lastNameSpoken} ที่${typeConfig.counterName} ค่ะ`;
-  announceWithThaiFemaleVoice(speechText);
+  announceWithThaiFemaleVoice(speechText, "near");
 }
 
 async function createAdditionalAdminAccount(displayName, email, password) {
@@ -488,7 +617,226 @@ async function createAdditionalAdminAccount(displayName, email, password) {
 }
 
 /* ============================================================================
- * 6. EXCEL EXPORT SERVICE
+ * 6. E-TICKET QR CODE & SAVE IMAGE SERVICE
+ * ========================================================================== */
+
+function buildTicketTrackingUrl(ticket) {
+  const params = new URLSearchParams({
+    q: ticket.queue_code,
+    t: ticket.queue_type,
+    n: String(ticket.order_number),
+    d: appState.todayKey
+  });
+  return `${getCleanBaseUrl()}?${params.toString()}`;
+}
+
+function renderTicketQrCode(ticket) {
+  const qrKey = `${ticket.queue_code}_${ticket.queue_type}_${appState.todayKey}`;
+  if (appState.renderedTicketQrKey === qrKey) return;
+  appState.renderedTicketQrKey = qrKey;
+
+  const holder = document.getElementById("ticket-qr-holder");
+  if (!holder) return;
+  holder.innerHTML = "";
+  new QRCode(holder, {
+    text: buildTicketTrackingUrl(ticket),
+    width: 136,
+    height: 136,
+    colorDark: "#240a42",
+    colorLight: "#ffffff"
+  });
+}
+
+function loadImageSafely(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+function drawRoundedRectPath(ctx, x, y, width, height, radius) {
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + width, y, x + width, y + height, radius);
+  ctx.arcTo(x + width, y + height, x, y + height, radius);
+  ctx.arcTo(x, y + height, x, y, radius);
+  ctx.arcTo(x, y, x + width, y, radius);
+  ctx.closePath();
+}
+
+// สร้างไฟล์ภาพบัตรคิว E-Ticket ความละเอียดสูงพร้อม QR Code และสั่งดาวน์โหลด
+async function saveTicketAsImage(ticket) {
+  if (!ticket) return;
+  if (document.fonts && document.fonts.ready) {
+    await document.fonts.ready;
+  }
+
+  const typeConfig = QUEUE_TYPES[ticket.queue_type];
+  const width = 900;
+  const height = 1260;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+
+  // พื้นหลังภาพและกรอบบัตรคิว
+  ctx.fillStyle = "#f4f1f8";
+  ctx.fillRect(0, 0, width, height);
+
+  const cardX = 50;
+  const cardY = 48;
+  const cardW = width - 100;
+  const cardH = height - 96;
+
+  ctx.save();
+  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, 32);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.clip();
+
+  // แถบหัวสีม่วงไล่เฉด + เส้นทอง
+  const grad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + 230);
+  grad.addColorStop(0, "#240a42");
+  grad.addColorStop(1, "#5b2191");
+  ctx.fillStyle = grad;
+  ctx.fillRect(cardX, cardY, cardW, 230);
+
+  ctx.fillStyle = "#d4a017";
+  ctx.fillRect(cardX, cardY + 230, cardW, 8);
+
+  // โลโก้หน่วยงาน
+  const logoImg = await loadImageSafely("./logo.png");
+  if (logoImg) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cardX + 94, cardY + 115, 50, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#eab83a";
+    ctx.stroke();
+    ctx.clip();
+    ctx.drawImage(logoImg, cardX + 52, cardY + 73, 84, 84);
+    ctx.restore();
+  }
+
+  // ชื่อหน่วยงานและประเภทบัตร
+  const textLeft = logoImg ? cardX + 166 : cardX + 56;
+  ctx.fillStyle = "#f6e7b8";
+  ctx.font = "600 22px 'Sarabun', sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("บัตรคิวอิเล็กทรอนิกส์ (E-TICKET)", textLeft, cardY + 86);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "700 32px 'Prompt', sans-serif";
+  ctx.fillText("สำนักงานพัฒนาฝีมือแรงงานลำพูน", textLeft, cardY + 132);
+
+  ctx.fillStyle = "#e8ddf7";
+  ctx.font = "500 23px 'Sarabun', sans-serif";
+  ctx.fillText(`วันที่ ${formatThaiDateShort()} • ${typeConfig.shortLabel}`, textLeft, cardY + 174);
+
+  // ส่วนหมายเลขคิวขนาดใหญ่
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#6e637f";
+  ctx.font = "700 26px 'Sarabun', sans-serif";
+  ctx.fillText("หมายเลขคิวของท่าน", width / 2, cardY + 318);
+
+  ctx.fillStyle = "#36105e";
+  ctx.font = "800 156px 'Prompt', sans-serif";
+  ctx.fillText(ticket.queue_code, width / 2, cardY + 468);
+
+  ctx.fillStyle = "#423752";
+  ctx.font = "700 28px 'Sarabun', sans-serif";
+  const holderLine = ticket.first_name
+    ? `ผู้รับบริการ: คุณ ${ticket.first_name} ${ticket.last_name === "-" ? "" : ticket.last_name}`
+    : typeConfig.label;
+  ctx.fillText(holderLine.trim(), width / 2, cardY + 530);
+
+  ctx.fillStyle = "#5b2191";
+  ctx.font = "600 24px 'Sarabun', sans-serif";
+  ctx.fillText(typeConfig.counterName, width / 2, cardY + 572);
+
+  // เส้นปรุแบ่งส่วนตั๋ว
+  const dividerY = cardY + 628;
+  ctx.save();
+  ctx.strokeStyle = "#d8cee6";
+  ctx.lineWidth = 4;
+  ctx.setLineDash([14, 12]);
+  ctx.beginPath();
+  ctx.moveTo(cardX + 36, dividerY);
+  ctx.lineTo(cardX + cardW - 36, dividerY);
+  ctx.stroke();
+  ctx.restore();
+
+  // กล่อง QR Code ด้านล่าง
+  const qrSize = 270;
+  const qrBoxX = (width - (qrSize + 44)) / 2;
+  const qrBoxY = dividerY + 48;
+  drawRoundedRectPath(ctx, qrBoxX, qrBoxY, qrSize + 44, qrSize + 44, 22);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#e8e1f2";
+  ctx.stroke();
+
+  const qrSourceCanvas = document.querySelector("#ticket-qr-holder canvas");
+  const qrSourceImg = document.querySelector("#ticket-qr-holder img");
+  if (qrSourceCanvas) {
+    ctx.drawImage(qrSourceCanvas, qrBoxX + 22, qrBoxY + 22, qrSize, qrSize);
+  } else if (qrSourceImg && qrSourceImg.complete) {
+    ctx.drawImage(qrSourceImg, qrBoxX + 22, qrBoxY + 22, qrSize, qrSize);
+  }
+
+  ctx.fillStyle = "#423752";
+  ctx.font = "700 24px 'Sarabun', sans-serif";
+  ctx.fillText("สแกน QR Code เพื่อเปิดติดตามสถานะคิวแบบเรียลไทม์", width / 2, qrBoxY + qrSize + 92);
+
+  ctx.fillStyle = "#6e637f";
+  ctx.font = "500 21px 'Sarabun', sans-serif";
+  ctx.fillText("กรุณาแสดงบัตรคิวนี้ต่อเจ้าหน้าที่เมื่อถึงลำดับของท่าน", width / 2, qrBoxY + qrSize + 130);
+
+  ctx.restore();
+
+  // ขอบบัตรและรอยเว้าด้านข้าง
+  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, 32);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#5b2191";
+  ctx.stroke();
+
+  [cardX, cardX + cardW].forEach((cx) => {
+    ctx.beginPath();
+    ctx.arc(cx, cardY + 628, 22, 0, Math.PI * 2);
+    ctx.fillStyle = "#f4f1f8";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#5b2191";
+    ctx.stroke();
+  });
+
+  // สั่งดาวน์โหลดเป็นไฟล์ PNG
+  const filename = `DSD_Ticket_${ticket.queue_code}_${appState.todayKey}.png`;
+  canvas.toBlob((blob) => {
+    if (!blob) {
+      showToast("ไม่สามารถสร้างไฟล์ภาพบัตรคิวได้");
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast(`บันทึกภาพบัตรคิว ${ticket.queue_code} เรียบร้อยแล้ว`);
+  }, "image/png");
+}
+
+/* ============================================================================
+ * 7. EXCEL EXPORT SERVICE
  * ========================================================================== */
 
 function mapBookingsToExcelRows(bookings) {
@@ -531,7 +879,7 @@ function exportDailyBookingsToExcel() {
 }
 
 /* ============================================================================
- * 7. UI RENDERING FUNCTIONS
+ * 8. UI RENDERING FUNCTIONS (Standard Mode + TV Display Mode)
  * ========================================================================== */
 
 function showToast(message) {
@@ -554,10 +902,30 @@ function openConfirmActionModal(titleText, messageText, confirmButtonText, isDan
 }
 
 function closeAllModals() {
-  ["lookup-modal", "walkin-modal", "qr-modal", "edit-admin-modal", "confirm-action-modal"].forEach((id) => {
+  [
+    "lookup-modal",
+    "walkin-modal",
+    "qr-modal",
+    "edit-admin-modal",
+    "confirm-action-modal",
+    "turn-alert-modal"
+  ].forEach((id) => {
     document.getElementById(id)?.classList.add("hidden");
   });
   appState.pendingConfirmCallback = null;
+  stopRepeatingTurnAlert();
+}
+
+function updateCitizenAlertButtonUI() {
+  const btn = document.getElementById("btn-enable-audio");
+  if (!btn) return;
+  if (appState.audioUnlocked) {
+    btn.className = "btn btn-success";
+    btn.innerHTML = `${SVG_ICONS.bellActive}<span>เปิดแจ้งเตือนเสียงและสั่นแล้ว</span>`;
+  } else {
+    btn.className = "btn btn-gold";
+    btn.innerHTML = `${SVG_ICONS.bell}<span>เปิดเสียงและสั่นแจ้งเตือน</span>`;
+  }
 }
 
 function renderLiveBoard() {
@@ -590,7 +958,8 @@ function renderLiveBoard() {
             <span>โควตา <strong>${quotaUsed}/${type.maxDailyQuota}</strong></span>
           </div>
           <div class="wait-badge tabular-nums">
-            <span>⏱ เฉลี่ย ${avgMinutes} นาที/คิว • จองตอนนี้รอ ~${estimatedNewWait} นาที</span>
+            ${SVG_ICONS.clock}
+            <span>เฉลี่ย ${avgMinutes} นาที/คิว • จองตอนนี้รอ ~${estimatedNewWait} นาที</span>
           </div>
         </div>
       `;
@@ -598,6 +967,67 @@ function renderLiveBoard() {
     .join("");
 
   updateServiceSelectorQuotaStates();
+}
+
+// วาดหน้าจอทีวีแสดงผล (?tv=1) พร้อมตรวจจับคิวเปลี่ยนเพื่อกระพริบการ์ดและประกาศเสียง
+function renderTvDisplayBoard() {
+  const board = appState.publicBoard;
+  const grid = document.getElementById("tv-board-grid");
+  if (!grid) return;
+
+  const changedAnnouncements = [];
+
+  grid.innerHTML = Object.values(QUEUE_TYPES)
+    .map((type) => {
+      const servingCode = board.serving_code?.[type.key] ?? "-";
+      const prevCode = appState.prevTvServingCodes[type.key];
+      const hasChangedToActive =
+        appState.tvBoardInitialized && servingCode !== "-" && servingCode !== prevCode;
+
+      if (hasChangedToActive) {
+        changedAnnouncements.push({ type, servingCode });
+      }
+      appState.prevTvServingCodes[type.key] = servingCode;
+
+      const issuedCount = board.counters?.[type.key] ?? 0;
+      const avgMinutes = board.avg_wait_minutes?.[type.key] ?? type.defaultAvgMinutes;
+      const waitingNow = Math.max(0, issuedCount - (board.serving?.[type.key] ?? 0));
+
+      return `
+        <div class="tv-card ${type.isGoldTheme ? "tv-gold" : ""} ${hasChangedToActive ? "tv-flash" : ""}">
+          <div>
+            <div class="tv-card-title">${type.shortLabel}</div>
+            <div class="tv-card-counter">${type.counterName}</div>
+          </div>
+          <div class="tv-code-stage">
+            <div class="tv-code-caption">${servingCode === "-" ? "รอเรียกคิวถัดไป" : "กำลังให้บริการหมายเลข"}</div>
+            <div class="tv-code-huge tabular-nums">${escapeHtml(servingCode)}</div>
+          </div>
+          <div class="tv-card-stats tabular-nums">
+            <div class="tv-stat-pill">
+              <div class="tv-stat-label">คิวรอรับบริการ</div>
+              <div class="tv-stat-num">${waitingNow} คิว</div>
+            </div>
+            <div class="tv-stat-pill">
+              <div class="tv-stat-label">เวลารอเฉลี่ย</div>
+              <div class="tv-stat-num">~${avgMinutes} นาที</div>
+            </div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  appState.tvBoardInitialized = true;
+
+  if (appState.tvAudioEnabled && changedAnnouncements.length > 0) {
+    const latest = changedAnnouncements[changedAnnouncements.length - 1];
+    const spokenCode = formatQueueCodeForSpeech(latest.servingCode);
+    announceWithThaiFemaleVoice(
+      `ขอเชิญหมายเลข ${spokenCode} ที่${latest.type.counterName} ค่ะ`,
+      "serving"
+    );
+  }
 }
 
 function updateServiceSelectorQuotaStates() {
@@ -639,6 +1069,8 @@ function renderCitizenTicket() {
   if (!appState.myTicket) {
     bookingCard.classList.remove("hidden");
     ticketCard.classList.add("hidden");
+    ticketCard.classList.remove("ticket-alert-pulse");
+    stopRepeatingTurnAlert();
     return;
   }
 
@@ -656,6 +1088,8 @@ function renderCitizenTicket() {
     ? `ผู้รับบริการ: คุณ ${ticket.first_name} ${ticket.last_name === "-" ? "" : ticket.last_name}`
     : "ตรวจสอบสถานะคิวของท่าน";
 
+  renderTicketQrCode(ticket);
+  updateCitizenAlertButtonUI();
   updateTicketProgressSteps(metrics.stage);
   updateTicketWaitBox(metrics, ticket.queue_code, typeConfig.counterName);
 }
@@ -678,12 +1112,14 @@ function updateTicketProgressSteps(stage) {
 }
 
 function updateTicketWaitBox(metrics, queueCode, counterName) {
+  const ticketCard = document.getElementById("my-ticket-card");
   const waitBox = document.getElementById("ticket-wait-box");
   const headlineEl = document.getElementById("ticket-status-headline");
   const detailEl = document.getElementById("ticket-wait-detail");
   const rateBadgeEl = document.getElementById("ticket-rate-badge");
 
   waitBox.className = "wait-status-box";
+  ticketCard.classList.toggle("ticket-alert-pulse", metrics.stage === "serving");
   rateBadgeEl.textContent = `เจ้าหน้าที่กำหนดเวลารอเฉลี่ย ~${metrics.avgMinutes} นาที / คิว`;
 
   const stageRenderer = {
@@ -691,31 +1127,40 @@ function updateTicketWaitBox(metrics, queueCode, counterName) {
       waitBox.classList.add("is-serving");
       headlineEl.textContent = "ถึงคิวของท่านแล้ว เชิญเข้ารับบริการ";
       detailEl.textContent = `กรุณาแสดงหน้าจอนี้ที่ ${counterName}`;
-      triggerCitizenVoiceAlertOnce(
-        `${queueCode}_serving`,
-        `ถึงคิวของท่านแล้วค่ะ ขอเชิญหมายเลข ${formatQueueCodeForSpeech(queueCode)} ที่${counterName} ค่ะ`
-      );
+      triggerCitizenAlertOnce({
+        signature: `${queueCode}_serving`,
+        level: "serving",
+        queueCode,
+        counterName,
+        speechText: `ถึงคิวของท่านแล้วค่ะ ขอเชิญหมายเลข ${formatQueueCodeForSpeech(queueCode)} ที่${counterName} ค่ะ`
+      });
     },
     near: () => {
       waitBox.classList.add("is-near");
       headlineEl.textContent = "ใกล้ถึงเวลาของท่านแล้ว กรุณาเตรียมตัว";
       const aheadText = metrics.peopleAhead === 0 ? "ท่านเป็นคิวถัดไป" : `มีผู้รออยู่ก่อนหน้า ${metrics.peopleAhead} คิว`;
       detailEl.textContent = `${aheadText} • คาดว่าจะถึงคิวในอีก ~${metrics.waitMinutes} นาที (ประมาณ ${formatEstimatedClockTime(metrics.waitMinutes)})`;
-      triggerCitizenVoiceAlertOnce(
-        `${queueCode}_near_${metrics.turnsRemaining}`,
-        `แจ้งเตือนค่ะ หมายเลข ${formatQueueCodeForSpeech(queueCode)} ใกล้ถึงคิวของท่านแล้ว เหลือเวลาอีกประมาณ ${metrics.waitMinutes} นาที กรุณาเตรียมตัวนะคะ`
-      );
+      triggerCitizenAlertOnce({
+        signature: `${queueCode}_near_${metrics.turnsRemaining}`,
+        level: "near",
+        queueCode,
+        counterName,
+        speechText: `แจ้งเตือนค่ะ หมายเลข ${formatQueueCodeForSpeech(queueCode)} ใกล้ถึงคิวของท่านแล้ว เหลือเวลาอีกประมาณ ${metrics.waitMinutes} นาที กรุณาเตรียมตัวนะคะ`
+      });
     },
     completed: () => {
+      stopRepeatingTurnAlert();
       waitBox.classList.add("is-completed");
       headlineEl.textContent = "เสร็จสิ้นการรับบริการเรียบร้อยแล้ว";
       detailEl.textContent = "ขอบคุณที่ใช้บริการสำนักงานพัฒนาฝีมือแรงงานลำพูน";
     },
     passed: () => {
+      stopRepeatingTurnAlert();
       headlineEl.textContent = "เลยลำดับคิวของท่านแล้ว";
       detailEl.textContent = "หากยังไม่ได้รับบริการ กรุณาติดต่อเจ้าหน้าที่ประชาสัมพันธ์เพื่อตรวจสอบคิว";
     },
     waiting: () => {
+      stopRepeatingTurnAlert();
       headlineEl.textContent = "กำลังรอเรียกคิว";
       detailEl.textContent = `รออีก ${metrics.peopleAhead} คิวก่อนหน้า • คาดว่าจะถึงในอีก ~${metrics.waitMinutes} นาที (ประมาณ ${formatEstimatedClockTime(metrics.waitMinutes)})`;
     }
@@ -724,17 +1169,43 @@ function updateTicketWaitBox(metrics, queueCode, counterName) {
   (stageRenderer[metrics.stage] ?? stageRenderer.waiting)();
 }
 
-function triggerCitizenVoiceAlertOnce(signature, speechText) {
+// แจ้งเตือนครบทุกช่องทางมาตรฐาน (เสียงกระดิ่ง + เสียงพูด + สั่น + Notification + Popup ถึงคิว)
+function triggerCitizenAlertOnce({ signature, level, queueCode, counterName, speechText }) {
   if (appState.lastNotifiedSignature === signature) return;
   appState.lastNotifiedSignature = signature;
+  appState.lastTurnSpeechText = speechText;
+
   showToast(speechText);
-  if (appState.audioUnlocked) {
-    announceWithThaiFemaleVoice(speechText);
+  sendSystemNotification(
+    level === "serving" ? `ถึงคิวของท่านแล้ว (${queueCode})` : `ใกล้ถึงคิวของท่านแล้ว (${queueCode})`,
+    level === "serving" ? `กรุณาแสดงบัตรคิวที่ ${counterName}` : speechText
+  );
+
+  if (level === "serving") {
+    triggerDeviceVibration([400, 150, 400, 150, 600]);
+    announceWithThaiFemaleVoice(speechText, "serving");
+
+    // เปิด Popup แจ้งเตือนเด่นชัดบนหน้าจอมือถือประชาชน
+    document.getElementById("turn-alert-code").textContent = queueCode;
+    document.getElementById("turn-alert-counter").textContent = `เชิญที่ ${counterName}`;
+    document.getElementById("turn-alert-modal").classList.remove("hidden");
+
+    // สั่นและส่งเสียงกระดิ่งเตือนซ้ำ 1 ครั้งหลังผ่านไป 6 วินาทีหากยังไม่ได้กดรับทราบ
+    stopRepeatingTurnAlert();
+    let repeatCount = 0;
+    appState.repeatAlertTimer = setInterval(() => {
+      repeatCount += 1;
+      triggerDeviceVibration([350, 150, 350]);
+      playNotificationChime("serving");
+      if (repeatCount >= 2) stopRepeatingTurnAlert();
+    }, 6000);
+  } else {
+    triggerDeviceVibration([250, 120, 250]);
+    announceWithThaiFemaleVoice(speechText, "near");
   }
 }
 
 function renderAdminQueueTable() {
-  // อัปเดตตัวเลขรอเรียกบนปุ่มแท็บทุกประเภท
   Object.keys(QUEUE_TYPES).forEach((typeKey) => {
     const waitingCount = appState.adminBookings.filter(
       (b) => b.queue_type === typeKey && b.status === "waiting"
@@ -747,7 +1218,6 @@ function renderAdminQueueTable() {
     .filter((item) => item.queue_type === appState.activeAdminTab)
     .sort((a, b) => a.order_number - b.order_number);
 
-  // อัปเดต KPI Cards
   document.getElementById("kpi-total").textContent = String(tabItems.length);
   document.getElementById("kpi-waiting").textContent = String(tabItems.filter((i) => i.status === "waiting").length);
   document.getElementById("kpi-serving").textContent = String(tabItems.filter((i) => i.status === "serving").length);
@@ -756,7 +1226,6 @@ function renderAdminQueueTable() {
   const avgSelect = document.getElementById("select-avg-wait");
   avgSelect.value = String(appState.publicBoard.avg_wait_minutes?.[appState.activeAdminTab] ?? 10);
 
-  // กรองตามคำค้นหา
   const keyword = appState.adminSearchQuery.trim().toLowerCase();
   const filtered = keyword
     ? tabItems.filter((item) =>
@@ -777,11 +1246,11 @@ function renderAdminQueueTable() {
       const meta = STATUS_META[item.status] ?? { label: item.status, chipClass: "" };
       let actionsHtml = "-";
       if (item.status === "serving") {
-        actionsHtml = `<button class="btn btn-success btn-xs" data-complete-id="${item.booking_id}">✓ เสร็จสิ้น</button>`;
+        actionsHtml = `<button class="btn btn-success btn-xs" data-complete-id="${item.booking_id}">${SVG_ICONS.check}<span>เสร็จสิ้น</span></button>`;
       } else if (item.status === "waiting") {
         actionsHtml = `<button class="btn btn-outline btn-xs" data-skip-id="${item.booking_id}">ข้ามคิว</button>`;
       } else if (item.status === "skipped") {
-        actionsHtml = `<button class="btn btn-gold btn-xs" data-restore-id="${item.booking_id}">↩ คืนคิว</button>`;
+        actionsHtml = `<button class="btn btn-gold btn-xs" data-restore-id="${item.booking_id}">${SVG_ICONS.restore}<span>คืนคิว</span></button>`;
       }
 
       return `
@@ -826,16 +1295,41 @@ function renderAdminListTable() {
 }
 
 /* ============================================================================
- * 8. REALTIME SUBSCRIPTIONS & PERSISTENCE (มี Clean Unsubscribe)
+ * 9. REALTIME SUBSCRIPTIONS & PERSISTENCE
  * ========================================================================== */
 
 function saveMyTicketLocally(ticket) {
   appState.myTicket = ticket;
+  appState.renderedTicketQrKey = "";
   localStorage.setItem(`dsd_ticket_${appState.todayKey}`, JSON.stringify(ticket));
   renderCitizenTicket();
 }
 
 function restoreMyTicketFromStorage() {
+  // รองรับการสแกน QR Code จากภาพบัตรคิวที่เซฟไว้ (?q=...&t=...&n=...&d=...)
+  const params = new URLSearchParams(window.location.search);
+  const qrCode = params.get("q");
+  const qrType = params.get("t");
+  const qrOrder = Number(params.get("n"));
+  const qrDate = params.get("d");
+
+  if (qrCode && qrType && QUEUE_TYPES[qrType] && Number.isInteger(qrOrder) && qrOrder > 0) {
+    window.history.replaceState({}, document.title, getCleanBaseUrl());
+    if (qrDate && qrDate !== appState.todayKey) {
+      showToast("บัตรคิวนี้เป็นรายการของวันก่อนหน้า กรุณาลงทะเบียนรับคิวใหม่สำหรับวันนี้");
+    } else {
+      const restoredFromQr = {
+        queue_code: qrCode,
+        queue_type: qrType,
+        order_number: qrOrder,
+        session_label: QUEUE_TYPES[qrType].sessionLabel
+      };
+      appState.myTicket = restoredFromQr;
+      localStorage.setItem(`dsd_ticket_${appState.todayKey}`, JSON.stringify(restoredFromQr));
+      return;
+    }
+  }
+
   const raw = localStorage.getItem(`dsd_ticket_${appState.todayKey}`);
   if (!raw) return;
   try {
@@ -848,6 +1342,10 @@ function restoreMyTicketFromStorage() {
 function subscribePublicBoardRealtime() {
   onValue(ref(database, `public_board/${appState.todayKey}`), (snapshot) => {
     appState.publicBoard = snapshot.exists() ? snapshot.val() : createEmptyPublicBoard();
+    if (appState.isTvMode) {
+      renderTvDisplayBoard();
+      return;
+    }
     renderLiveBoard();
     renderCitizenTicket();
     if (appState.currentAdminUser) renderAdminQueueTable();
@@ -882,7 +1380,7 @@ function subscribeAdminDataRealtime() {
 }
 
 /* ============================================================================
- * 9. EVENT CONTROLLERS & BOOTSTRAP
+ * 10. EVENT CONTROLLERS & BOOTSTRAP
  * ========================================================================== */
 
 function bindPasswordToggle(inputId, btnId) {
@@ -892,12 +1390,54 @@ function bindPasswordToggle(inputId, btnId) {
   btn.addEventListener("click", () => {
     const isHidden = input.type === "password";
     input.type = isHidden ? "text" : "password";
-    btn.textContent = isHidden ? "🙈" : "👁️";
+    btn.innerHTML = isHidden ? SVG_ICONS.eyeOff : SVG_ICONS.eye;
+  });
+}
+
+function bindTvModeListeners() {
+  const qrHolder = document.getElementById("tv-qr-holder");
+  if (qrHolder) {
+    qrHolder.innerHTML = "";
+    new QRCode(qrHolder, {
+      text: getCleanBaseUrl(),
+      width: 82,
+      height: 82,
+      colorDark: "#240a42",
+      colorLight: "#ffffff"
+    });
+  }
+
+  document.getElementById("btn-tv-audio").addEventListener("click", () => {
+    appState.tvAudioEnabled = !appState.tvAudioEnabled;
+    const btn = document.getElementById("btn-tv-audio");
+    if (appState.tvAudioEnabled) {
+      unlockDeviceAlerts({
+        playTestTone: true,
+        speakMessage: "เปิดระบบเสียงประกาศเรียกคิวบนหน้าจอแสดงผลเรียบร้อยแล้วค่ะ"
+      });
+      btn.className = "btn btn-success";
+      btn.innerHTML = `${SVG_ICONS.volume}<span>เสียงประกาศเปิดอยู่</span>`;
+    } else {
+      window.speechSynthesis?.cancel();
+      btn.className = "btn btn-gold";
+      btn.innerHTML = `${SVG_ICONS.volume}<span>เปิดเสียงประกาศบนจอทีวี</span>`;
+    }
+  });
+
+  document.getElementById("btn-tv-fullscreen").addEventListener("click", async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      showToast("เบราว์เซอร์นี้ไม่รองรับการสลับโหมดเต็มหน้าจออัตโนมัติ (กด F11 แทนได้)");
+    }
   });
 }
 
 function bindEventListeners() {
-  // ปิด Modal เมื่อคลิกพื้นหลังหรือกดปุ่ม Escape
   document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
     backdrop.addEventListener("click", (event) => {
       if (event.target === backdrop) closeAllModals();
@@ -907,7 +1447,6 @@ function bindEventListeners() {
     if (event.key === "Escape") closeAllModals();
   });
 
-  // กรองให้ช่องเบอร์โทรพิมพ์ได้เฉพาะตัวเลข
   ["input-phone", "lookup-phone-input", "walkin-phone"].forEach((id) => {
     document.getElementById(id)?.addEventListener("input", (event) => {
       event.target.value = sanitizePhoneDigits(event.target.value);
@@ -923,14 +1462,16 @@ function bindEventListeners() {
     document.getElementById("citizen-view").classList.toggle("hidden", appState.isAdminViewOpen);
     document.getElementById("admin-view").classList.toggle("hidden", !appState.isAdminViewOpen);
     document.getElementById("btn-toggle-admin-view").innerHTML = appState.isAdminViewOpen
-      ? `<span>← กลับหน้าประชาชน</span>`
-      : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>เจ้าหน้าที่</span>`;
+      ? `${SVG_ICONS.arrowLeft}<span>กลับหน้าประชาชน</span>`
+      : `${SVG_ICONS.lock}<span>เจ้าหน้าที่</span>`;
   });
 
   // ทดสอบเสียงเรียก
   document.getElementById("btn-test-voice").addEventListener("click", () => {
-    appState.audioUnlocked = true;
-    announceWithThaiFemaleVoice("สวัสดีค่ะ ระบบแจ้งเตือนคิว สำนักงานพัฒนาฝีมือแรงงานลำพูน พร้อมให้บริการแล้วค่ะ");
+    unlockDeviceAlerts({
+      playTestTone: true,
+      speakMessage: "สวัสดีค่ะ ระบบแจ้งเตือนคิว สำนักงานพัฒนาฝีมือแรงงานลำพูน พร้อมให้บริการแล้วค่ะ"
+    });
   });
 
   // เลือกประเภทบริการ
@@ -943,10 +1484,10 @@ function bindEventListeners() {
     updateServiceSelectorQuotaStates();
   });
 
-  // ส่งฟอร์มจองคิวประชาชน
+  // ส่งฟอร์มจองคิวประชาชน (ปลดล็อกเสียงและระบบสั่นทันทีในจังหวะกดยืนยัน)
   document.getElementById("citizen-booking-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    appState.audioUnlocked = true;
+    unlockDeviceAlerts({ playTestTone: false });
 
     const payload = {
       firstName: document.getElementById("input-first-name").value,
@@ -972,12 +1513,28 @@ function bindEventListeners() {
     }
   });
 
-  // เปิดเสียงแจ้งเตือนและจองคิวเพิ่ม (ใช้ Modal ยืนยันแทน window.confirm)
+  // ปุ่มเปิดเสียง/สั่นแจ้งเตือนบนบัตรคิว + ปุ่มบันทึกภาพบัตรคิว
   document.getElementById("btn-enable-audio").addEventListener("click", () => {
-    appState.audioUnlocked = true;
-    playNotificationChime();
-    showToast("เปิดเสียงแจ้งเตือนแล้ว ระบบจะส่งเสียงเมื่อใกล้ถึงคิวของท่าน");
+    unlockDeviceAlerts({
+      playTestTone: true,
+      speakMessage: "เปิดแจ้งเตือนเสียงและระบบสั่นเรียบร้อยแล้วค่ะ ระบบจะแจ้งเตือนทันทีเมื่อใกล้ถึงคิวของท่าน"
+    });
+    showToast("เปิดระบบแจ้งเตือนเสียงและสั่นแล้ว (กรุณาเปิดหน้านี้ค้างไว้ขณะรอคิว)");
   });
+
+  document.getElementById("btn-save-ticket-image").addEventListener("click", () => {
+    saveTicketAsImage(appState.myTicket);
+  });
+
+  // ปุ่มใน Popup ถึงคิวแล้ว
+  document.getElementById("btn-turn-alert-replay").addEventListener("click", () => {
+    triggerDeviceVibration([300, 120, 300]);
+    announceWithThaiFemaleVoice(
+      appState.lastTurnSpeechText || "ถึงคิวของท่านแล้วค่ะ เชิญเข้ารับบริการค่ะ",
+      "serving"
+    );
+  });
+  document.getElementById("btn-turn-alert-ack").addEventListener("click", closeAllModals);
 
   document.getElementById("btn-book-another").addEventListener("click", () => {
     openConfirmActionModal(
@@ -988,13 +1545,14 @@ function bindEventListeners() {
       async () => {
         localStorage.removeItem(`dsd_ticket_${appState.todayKey}`);
         appState.myTicket = null;
+        appState.renderedTicketQrKey = "";
         appState.lastNotifiedSignature = "";
         renderCitizenTicket();
       }
     );
   });
 
-  // ค้นหาคิวเดิมด้วยเบอร์โทรศัพท์ (มี try/catch + Auth Session)
+  // ค้นหาคิวเดิมด้วยเบอร์โทรศัพท์
   document.getElementById("btn-open-lookup").addEventListener("click", () => {
     document.getElementById("lookup-phone-input").value = "";
     document.getElementById("lookup-modal").classList.remove("hidden");
@@ -1003,6 +1561,7 @@ function bindEventListeners() {
   document.getElementById("btn-close-lookup").addEventListener("click", closeAllModals);
 
   document.getElementById("btn-confirm-lookup").addEventListener("click", async () => {
+    unlockDeviceAlerts({ playTestTone: false });
     const phone = sanitizePhoneDigits(document.getElementById("lookup-phone-input").value);
     if (!/^0\d{9}$/.test(phone)) return showToast("กรุณากรอกเบอร์โทร 10 หลักให้ถูกต้อง");
 
@@ -1048,6 +1607,11 @@ function bindEventListeners() {
     showToast("ออกจากระบบเจ้าหน้าที่แล้ว");
   });
 
+  // เปิดจอทีวีแสดงผลในหน้าต่างใหม่
+  document.getElementById("btn-open-tv").addEventListener("click", () => {
+    window.open(`${getCleanBaseUrl()}?tv=1`, "_blank", "noopener");
+  });
+
   // สลับแท็บและช่องค้นหาหลังบ้าน
   document.getElementById("admin-type-tabs").addEventListener("click", (event) => {
     const tabBtn = event.target.closest(".tab-btn[data-admin-type]");
@@ -1063,7 +1627,6 @@ function bindEventListeners() {
     renderAdminQueueTable();
   });
 
-  // เรียกคิวถัดไป / เรียกซ้ำ / ปรับเวลารอ
   document.getElementById("btn-call-next").addEventListener("click", () => {
     callNextWaitingQueue(appState.activeAdminTab);
   });
@@ -1076,7 +1639,7 @@ function bindEventListeners() {
     announceCalledBooking(servingItem);
   });
 
-  // Walk-in Modal (แทน window.prompt)
+  // Walk-in Modal
   document.getElementById("btn-walkin-modal").addEventListener("click", () => {
     document.getElementById("walkin-form").reset();
     document.getElementById("walkin-queue-type").value = appState.activeAdminTab;
@@ -1108,7 +1671,7 @@ function bindEventListeners() {
     showToast(`อัปเดตเวลารอเฉลี่ยเป็น ${minutes} นาที/คิว แล้ว`);
   });
 
-  // ปุ่มจัดการรายแถวในตาราง: เสร็จสิ้น / ข้ามคิว / คืนคิว
+  // ปุ่มจัดการรายแถว: เสร็จสิ้น / ข้ามคิว / คืนคิว
   document.getElementById("admin-queue-tbody").addEventListener("click", async (event) => {
     const completeBtn = event.target.closest("button[data-complete-id]");
     if (completeBtn) {
@@ -1223,7 +1786,7 @@ function bindEventListeners() {
   document.getElementById("btn-export-excel").addEventListener("click", exportDailyBookingsToExcel);
 
   document.getElementById("btn-show-qr").addEventListener("click", () => {
-    const cleanUrl = window.location.href.split("#")[0].split("?")[0];
+    const cleanUrl = getCleanBaseUrl();
     const holder = document.getElementById("qr-canvas-holder");
     holder.innerHTML = "";
     new QRCode(holder, { text: cleanUrl, width: 230, height: 230, colorDark: "#240a42", colorLight: "#ffffff" });
@@ -1232,7 +1795,7 @@ function bindEventListeners() {
   });
   document.getElementById("btn-close-qr").addEventListener("click", closeAllModals);
 
-  // รีเซ็ตคิววันนี้ทั้งหมด (ใช้ Modal ยืนยันแทน window.confirm)
+  // รีเซ็ตคิววันนี้ทั้งหมด
   document.getElementById("btn-reset-today").addEventListener("click", () => {
     openConfirmActionModal(
       "ยืนยันการรีเซ็ตคิวทั้งหมดของวันนี้",
@@ -1246,6 +1809,7 @@ function bindEventListeners() {
 
         localStorage.removeItem(`dsd_ticket_${appState.todayKey}`);
         appState.myTicket = null;
+        appState.renderedTicketQrKey = "";
         appState.lastNotifiedSignature = "";
         renderCitizenTicket();
         showToast("รีเซ็ตล้างคิววันนี้ทั้งหมดเรียบร้อยแล้ว");
@@ -1255,14 +1819,42 @@ function bindEventListeners() {
 }
 
 function updateHeaderDateTime() {
+  if (appState.isTvMode) {
+    document.getElementById("tv-date-label").textContent = formatThaiDateShort();
+    document.getElementById("tv-live-clock").textContent = `${formatThaiClockNow(true)} น.`;
+    return;
+  }
   document.getElementById("header-date-label").textContent = formatThaiDateShort();
-  document.getElementById("header-live-clock").textContent = formatThaiClockNow();
+  document.getElementById("header-live-clock").textContent = formatThaiClockNow(false);
 }
 
 function bootstrapApplication() {
+  preloadThaiFemaleVoice();
+
+  // หากเปิดด้วย ?tv=1 ให้เข้าสู่โหมดจอทีวีแสดงผลทันที
+  if (appState.isTvMode) {
+    document.body.classList.add("tv-mode");
+    document.getElementById("main-gov-header").classList.add("hidden");
+    document.getElementById("main-app-container").classList.add("hidden");
+    document.getElementById("main-gov-footer").classList.add("hidden");
+    document.getElementById("tv-display-view").classList.remove("hidden");
+
+    updateHeaderDateTime();
+    bindTvModeListeners();
+    subscribePublicBoardRealtime();
+
+    setInterval(() => {
+      if (getTodayDateKey() !== appState.todayKey) {
+        window.location.reload();
+        return;
+      }
+      updateHeaderDateTime();
+    }, 1000);
+    return;
+  }
+
   updateHeaderDateTime();
   restoreMyTicketFromStorage();
-  preloadThaiFemaleVoice();
   bindEventListeners();
   subscribePublicBoardRealtime();
 
@@ -1286,7 +1878,6 @@ function bootstrapApplication() {
     }
   });
 
-  // อัปเดตนาฬิกาและตรวจจับการขึ้นวันใหม่ (Midnight Rollover) อัตโนมัติ
   setInterval(() => {
     if (getTodayDateKey() !== appState.todayKey) {
       window.location.reload();

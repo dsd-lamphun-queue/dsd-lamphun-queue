@@ -316,6 +316,7 @@
       text-decoration: none;
       white-space: nowrap;
     }
+    .btn svg { flex-shrink: 0; }
     .btn:active:not(:disabled) { transform: scale(0.98); }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-sm { padding: 7px 13px; font-size: 13.5px; border-radius: 8px; }
@@ -391,7 +392,7 @@
 
     .service-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
       gap: 12px;
       margin-bottom: 22px;
     }
@@ -413,8 +414,8 @@
       background: var(--dsd-purple-100);
       box-shadow: 0 0 0 3px rgba(91, 33, 145, 0.12);
     }
-    .service-option.active::after {
-      content: "✓";
+    .service-option.active::before {
+      content: "";
       position: absolute;
       top: 12px;
       right: 12px;
@@ -422,12 +423,17 @@
       height: 22px;
       border-radius: 50%;
       background: var(--dsd-purple-700);
-      color: var(--white);
-      font-size: 12px;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+    }
+    .service-option.active::after {
+      content: "";
+      position: absolute;
+      top: 17px;
+      right: 20px;
+      width: 6px;
+      height: 10px;
+      border: solid var(--white);
+      border-width: 0 2.4px 2.4px 0;
+      transform: rotate(45deg);
     }
     .service-option.phase2 {
       border-style: dashed;
@@ -446,7 +452,7 @@
       font-size: 14.5px;
       font-weight: 600;
       color: var(--slate-900);
-      padding-right: 26px;
+      padding-right: 28px;
     }
     .service-desc { font-size: 13px; color: var(--slate-500); margin-top: 4px; }
     .service-quota-row {
@@ -528,6 +534,11 @@
       border: 1.5px solid var(--dsd-purple-700);
       max-width: 620px;
       margin: 0 auto 22px;
+      transition: box-shadow 0.25s ease;
+    }
+    .ticket-card.ticket-alert-pulse {
+      border-color: var(--emerald-600);
+      box-shadow: 0 0 0 5px rgba(5, 150, 105, 0.25), var(--shadow-lg);
     }
     .ticket-top-band {
       background: linear-gradient(135deg, var(--dsd-purple-950), var(--dsd-purple-700));
@@ -572,6 +583,31 @@
     }
     .ticket-divider::before { left: -12px; }
     .ticket-divider::after { right: -12px; }
+
+    .ticket-qr-panel {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      background: var(--white);
+      border: 1.5px solid var(--slate-200);
+      border-radius: var(--radius-lg);
+      padding: 12px 16px;
+      margin: 4px auto 18px;
+      box-shadow: var(--shadow-sm);
+    }
+    .ticket-qr-holder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      background: var(--white);
+    }
+    .ticket-qr-caption {
+      font-size: 12px;
+      color: var(--slate-500);
+      font-weight: 600;
+      margin-top: 6px;
+    }
 
     .progress-tracker {
       display: flex;
@@ -653,7 +689,7 @@
       border-radius: var(--radius-lg);
       padding: 16px 18px;
       max-width: 480px;
-      margin: 0 auto 18px;
+      margin: 0 auto 16px;
     }
     .wait-status-box.is-near {
       background: var(--dsd-gold-100);
@@ -793,6 +829,178 @@
     tbody tr:hover { background: var(--dsd-purple-50); }
     tr.row-serving { background: #f0fdf4; }
 
+    /* ================= TV Display Mode (?tv=1) ================= */
+    body.tv-mode {
+      background: linear-gradient(155deg, #1b0732 0%, #2d0d52 55%, #19062e 100%);
+      color: var(--white);
+      overflow-x: hidden;
+    }
+    .tv-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 24px 32px;
+      gap: 24px;
+      max-width: 1680px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .tv-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+      padding-bottom: 18px;
+      border-bottom: 3px solid var(--dsd-gold-500);
+    }
+    .tv-brand { display: flex; align-items: center; gap: 18px; }
+    .tv-logo-wrap {
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      background: var(--white);
+      border: 3px solid var(--dsd-gold-400);
+      padding: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .tv-brand h1 { font-size: clamp(22px, 2.4vw, 34px); font-weight: 800; line-height: 1.2; }
+    .tv-brand p { font-size: clamp(14px, 1.3vw, 19px); color: #f6e7b8; margin-top: 3px; }
+    .tv-controls {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .tv-clock-box {
+      text-align: right;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 10px 20px;
+      border-radius: 14px;
+    }
+    .tv-clock-time {
+      font-family: 'Prompt', sans-serif;
+      font-size: clamp(26px, 2.8vw, 40px);
+      font-weight: 800;
+      color: var(--dsd-gold-400);
+      line-height: 1.1;
+    }
+    .tv-clock-date { font-size: 14px; color: #e9dcf7; }
+
+    .tv-board-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      flex: 1;
+      align-items: stretch;
+    }
+    @media (max-width: 1024px) {
+      .tv-board-grid { grid-template-columns: 1fr; }
+    }
+    .tv-card {
+      background: rgba(255, 255, 255, 0.97);
+      color: var(--slate-900);
+      border-radius: 24px;
+      border-top: 8px solid var(--dsd-purple-700);
+      padding: 28px 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: center;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.34);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+    .tv-card.tv-gold { border-top-color: var(--dsd-gold-500); }
+    .tv-card.tv-flash {
+      animation: tvCardFlash 1.2s ease-in-out 3;
+    }
+    @keyframes tvCardFlash {
+      0%, 100% { box-shadow: 0 20px 44px rgba(0, 0, 0, 0.34); transform: scale(1); }
+      50% { box-shadow: 0 0 0 8px rgba(234, 184, 58, 0.85), 0 24px 52px rgba(0, 0, 0, 0.45); transform: scale(1.015); }
+    }
+    .tv-card-title {
+      font-family: 'Prompt', sans-serif;
+      font-size: clamp(20px, 1.9vw, 28px);
+      font-weight: 700;
+      color: var(--dsd-purple-900);
+    }
+    .tv-card-counter {
+      font-size: clamp(14px, 1.2vw, 18px);
+      color: var(--slate-500);
+      font-weight: 600;
+      margin-top: 4px;
+    }
+    .tv-code-stage {
+      margin: 18px 0;
+      padding: 24px 12px;
+      background: var(--dsd-purple-50);
+      border: 2px solid var(--slate-200);
+      border-radius: 18px;
+    }
+    .tv-card.tv-gold .tv-code-stage {
+      background: var(--dsd-gold-100);
+      border-color: #f3d789;
+    }
+    .tv-code-caption {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--slate-500);
+      margin-bottom: 4px;
+    }
+    .tv-code-huge {
+      font-family: 'Prompt', sans-serif;
+      font-size: clamp(64px, 7.5vw, 124px);
+      font-weight: 800;
+      color: var(--dsd-purple-900);
+      line-height: 1.04;
+      letter-spacing: 0.02em;
+    }
+    .tv-card.tv-gold .tv-code-huge { color: #7c5200; }
+    .tv-card-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .tv-stat-pill {
+      background: var(--slate-100);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .tv-stat-label { font-size: 13px; color: var(--slate-500); font-weight: 700; }
+    .tv-stat-num {
+      font-family: 'Prompt', sans-serif;
+      font-size: clamp(20px, 1.8vw, 28px);
+      font-weight: 700;
+      color: var(--dsd-purple-900);
+    }
+
+    .tv-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 18px;
+      padding: 16px 24px;
+    }
+    .tv-qr-box {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--white);
+      color: var(--slate-900);
+      padding: 10px 16px;
+      border-radius: 14px;
+    }
+
     /* ================= Modals & Toast ================= */
     .hidden { display: none !important; }
     .modal-backdrop {
@@ -864,10 +1072,10 @@
       .search-input { width: 100%; }
     }
 
-    /* ================= Print Poster (พิมพ์เฉพาะป้าย QR Code สวยงามระดับ A4) ================= */
+    /* ================= Print Poster ================= */
     @media print {
       body { background: #ffffff !important; }
-      .gov-header, main, .gov-footer, .toast-banner, .modal-backdrop:not(#qr-modal) {
+      .gov-header, main, .gov-footer, .toast-banner, #tv-display-view, .modal-backdrop:not(#qr-modal) {
         display: none !important;
       }
       #qr-modal {
@@ -891,7 +1099,7 @@
 <body>
 
   <!-- ส่วนหัวหน่วยงาน -->
-  <header class="gov-header">
+  <header id="main-gov-header" class="gov-header">
     <div class="header-inner">
       <div class="brand-group">
         <div class="logo-wrapper" title="โลโก้สำนักงานพัฒนาฝีมือแรงงานลำพูน">
@@ -916,20 +1124,20 @@
           <span id="header-date-label"></span> • <span id="header-live-clock">--:--</span> น.
         </div>
         <button id="btn-toggle-admin-view" class="btn btn-header">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           <span>เจ้าหน้าที่</span>
         </button>
       </div>
     </div>
   </header>
 
-  <main class="container">
+  <main id="main-app-container" class="container">
     <!-- กระดานคิวสด -->
     <section class="card">
       <div class="section-header">
         <div class="section-title-group">
           <div class="section-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
           </div>
           <div>
             <div class="section-title">สถานะคิวและเวลารอปัจจุบัน</div>
@@ -937,7 +1145,7 @@
           </div>
         </div>
         <button id="btn-test-voice" class="btn btn-outline btn-sm">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
           <span>ทดสอบเสียงเรียก</span>
         </button>
       </div>
@@ -951,7 +1159,7 @@
         <div class="section-header">
           <div class="section-title-group">
             <div class="section-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
             </div>
             <div>
               <div class="section-title">ลงทะเบียนรับบัตรคิวออนไลน์</div>
@@ -959,7 +1167,7 @@
             </div>
           </div>
           <button id="btn-open-lookup" class="btn btn-outline btn-sm">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
             <span>ค้นหาคิวเดิมด้วยเบอร์โทร</span>
           </button>
         </div>
@@ -990,7 +1198,8 @@
               <span id="status-tag-interview-pm" class="status-chip chip-open">ว่าง</span>
             </div>
           </div>
-          <div class="service-option phase2" aria-disabled="true">
+          <!-- ซ่อนการ์ดเฟส 2 ชั่วคราว (เอาคลาส hidden ออกเมื่อพร้อมเปิดให้บริการระยะถัดไป) -->
+          <div class="service-option phase2 hidden" aria-disabled="true">
             <div class="service-name">ประเภทบริการอื่นๆ (เฟส 2)</div>
             <div class="service-desc">เปิดให้บริการเพิ่มเติมในระยะถัดไป</div>
             <div class="service-quota-row">
@@ -1021,7 +1230,7 @@
         </form>
       </div>
 
-      <!-- บัตรคิวของฉัน (E-Ticket Boarding Pass) -->
+      <!-- บัตรคิวของฉัน (E-Ticket Boarding Pass พร้อม QR Code และปุ่มเซฟภาพ) -->
       <div id="my-ticket-card" class="card ticket-card hidden">
         <div class="ticket-top-band">
           <div>
@@ -1060,10 +1269,20 @@
             <div id="ticket-rate-badge" style="display:inline-block; margin-top:8px; font-size:12.5px; font-weight:700; color:var(--dsd-purple-700); background:var(--dsd-purple-100); padding:3px 10px; border-radius:99px;"></div>
           </div>
 
+          <!-- QR Code ประจำบัตรคิว -->
+          <div class="ticket-qr-panel">
+            <div id="ticket-qr-holder" class="ticket-qr-holder"></div>
+            <div class="ticket-qr-caption">สแกน QR Code เพื่อกลับมาติดตามสถานะคิวนี้ได้ทันที</div>
+          </div>
+
           <div style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
             <button id="btn-enable-audio" class="btn btn-gold">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
-              <span>เปิดเสียงแจ้งเตือนเมื่อใกล้ถึงคิว</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+              <span>เปิดเสียงและสั่นแจ้งเตือน</span>
+            </button>
+            <button id="btn-save-ticket-image" class="btn btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>บันทึกภาพบัตรคิว</span>
             </button>
             <button id="btn-book-another" class="btn btn-outline">จองคิวเพิ่ม / เปลี่ยนคิว</button>
           </div>
@@ -1078,7 +1297,7 @@
         <div class="section-header" style="margin-bottom: 16px;">
           <div class="section-title-group">
             <div class="section-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
             </div>
             <div>
               <div class="section-title">เข้าสู่ระบบเจ้าหน้าที่</div>
@@ -1095,7 +1314,9 @@
             <label for="admin-password">รหัสผ่าน</label>
             <div class="password-input-wrap">
               <input id="admin-password" type="password" autocomplete="current-password" placeholder="กรอกรหัสผ่าน" required>
-              <button type="button" id="btn-toggle-admin-login-pw" class="password-toggle-btn" title="แสดง/ซ่อนรหัสผ่าน" aria-label="แสดงหรือซ่อนรหัสผ่าน">👁️</button>
+              <button type="button" id="btn-toggle-admin-login-pw" class="password-toggle-btn" title="แสดง/ซ่อนรหัสผ่าน" aria-label="แสดงหรือซ่อนรหัสผ่าน">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
             </div>
           </div>
           <button type="submit" class="btn btn-primary btn-full">เข้าสู่ระบบจัดการคิว</button>
@@ -1108,7 +1329,7 @@
           <div class="section-header">
             <div class="section-title-group">
               <div class="section-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
               </div>
               <div>
                 <div class="section-title">แผงควบคุมคิวเจ้าหน้าที่</div>
@@ -1116,8 +1337,18 @@
               </div>
             </div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-              <button id="btn-show-qr" class="btn btn-outline btn-sm">ป้าย QR Code</button>
-              <button id="btn-export-excel" class="btn btn-success btn-sm">ส่งออก Excel (.xlsx)</button>
+              <button id="btn-open-tv" class="btn btn-outline btn-sm">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
+                <span>จอทีวีแสดงผล</span>
+              </button>
+              <button id="btn-show-qr" class="btn btn-outline btn-sm">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M20 14h1v7h-7v-1"/></svg>
+                <span>ป้าย QR Code</span>
+              </button>
+              <button id="btn-export-excel" class="btn btn-success btn-sm">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                <span>ส่งออก Excel (.xlsx)</span>
+              </button>
               <button id="btn-admin-logout" class="btn btn-ghost-danger btn-sm">ออกจากระบบ</button>
             </div>
           </div>
@@ -1157,9 +1388,18 @@
 
           <!-- แถบคำสั่งควบคุมคิว -->
           <div class="toolbar">
-            <button id="btn-call-next" class="btn btn-primary">▶ เรียกคิวถัดไป + ประกาศเสียง</button>
-            <button id="btn-recall-current" class="btn btn-gold">🔊 เรียกซ้ำคิวปัจจุบัน</button>
-            <button id="btn-walkin-modal" class="btn btn-outline">+ ออกคิว Walk-in</button>
+            <button id="btn-call-next" class="btn btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <span>เรียกคิวถัดไป + ประกาศเสียง</span>
+            </button>
+            <button id="btn-recall-current" class="btn btn-gold">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              <span>เรียกซ้ำคิวปัจจุบัน</span>
+            </button>
+            <button id="btn-walkin-modal" class="btn btn-outline">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>ออกคิว Walk-in</span>
+            </button>
 
             <div class="toolbar-right">
               <input id="admin-search-input" class="search-input" type="search" placeholder="ค้นหาคิว ชื่อ หรือเบอร์โทร...">
@@ -1199,7 +1439,7 @@
           <div class="section-header">
             <div class="section-title-group">
               <div class="section-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
               </div>
               <div>
                 <div class="section-title">จัดการบัญชีผู้ดูแลระบบ (Admin Management)</div>
@@ -1221,11 +1461,16 @@
               <label for="new-admin-password">รหัสผ่านเริ่มต้น (อย่างน้อย 6 ตัว)</label>
               <div class="password-input-wrap">
                 <input id="new-admin-password" type="password" minlength="6" placeholder="กำหนดรหัสผ่าน" required>
-                <button type="button" id="btn-toggle-new-admin-pw" class="password-toggle-btn" title="แสดง/ซ่อนรหัสผ่าน" aria-label="แสดงหรือซ่อนรหัสผ่าน">👁️</button>
+                <button type="button" id="btn-toggle-new-admin-pw" class="password-toggle-btn" title="แสดง/ซ่อนรหัสผ่าน" aria-label="แสดงหรือซ่อนรหัสผ่าน">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
               </div>
             </div>
             <div class="form-group" style="display: flex; align-items: flex-end;">
-              <button type="submit" class="btn btn-primary btn-full">+ เพิ่มบัญชีเจ้าหน้าที่</button>
+              <button type="submit" class="btn btn-primary btn-full">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <span>เพิ่มบัญชีเจ้าหน้าที่</span>
+              </button>
             </div>
           </form>
 
@@ -1252,9 +1497,60 @@
     </section>
   </main>
 
-  <footer class="gov-footer">
+  <footer id="main-gov-footer" class="gov-footer">
     สำนักงานพัฒนาฝีมือแรงงานลำพูน • กรมพัฒนาฝีมือแรงงาน กระทรวงแรงงาน
   </footer>
+
+  <!-- ==================== โหมดจอทีวีแสดงผล (?tv=1) ==================== -->
+  <section id="tv-display-view" class="tv-shell hidden">
+    <header class="tv-header">
+      <div class="tv-brand">
+        <div class="tv-logo-wrap">
+          <img
+            src="./logo.png"
+            alt="โลโก้สำนักงานพัฒนาฝีมือแรงงานลำพูน"
+            class="gov-logo"
+            onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+          >
+          <div class="logo-fallback hidden">DSD<br>LPN</div>
+        </div>
+        <div>
+          <h1>สำนักงานพัฒนาฝีมือแรงงานลำพูน</h1>
+          <p>ระบบแสดงผลและเรียกคิวบริการอัตโนมัติ (License DSD Lamphun)</p>
+        </div>
+      </div>
+      <div class="tv-controls">
+        <button id="btn-tv-audio" class="btn btn-gold">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <span>เปิดเสียงประกาศบนจอทีวี</span>
+        </button>
+        <button id="btn-tv-fullscreen" class="btn btn-header">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          <span>เต็มหน้าจอ</span>
+        </button>
+        <div class="tv-clock-box tabular-nums">
+          <div class="tv-clock-time" id="tv-live-clock">--:--:--</div>
+          <div class="tv-clock-date" id="tv-date-label"></div>
+        </div>
+      </div>
+    </header>
+
+    <div id="tv-board-grid" class="tv-board-grid"></div>
+
+    <footer class="tv-footer">
+      <div style="max-width: 780px;">
+        <div class="font-display" style="font-size: 18px; font-weight: 700; color: var(--dsd-gold-400);">ขอเชิญผู้รับบริการติดตามลำดับคิวบนหน้าจอนี้หรือบนโทรศัพท์มือถือของท่าน</div>
+        <div style="font-size: 15px; color: #e8def5; margin-top: 3px;">กรุณาเตรียมเอกสารและรอรับบริการใกล้เคาน์เตอร์เมื่อเหลือไม่เกิน 2 คิว เพื่อความสะดวกรวดเร็วในการให้บริการ</div>
+      </div>
+      <div class="tv-qr-box">
+        <div id="tv-qr-holder"></div>
+        <div>
+          <div class="font-display" style="font-size: 15px; font-weight: 700; color: var(--dsd-purple-900);">สแกนจองคิวออนไลน์</div>
+          <div style="font-size: 13px; color: var(--slate-500);">รับบัตรคิวและรับแจ้งเตือนบนมือถือ</div>
+        </div>
+      </div>
+    </footer>
+  </section>
 
   <!-- Modal 1: ค้นหาคิวเดิมด้วยเบอร์โทร -->
   <div id="lookup-modal" class="modal-backdrop hidden">
@@ -1271,7 +1567,7 @@
     </div>
   </div>
 
-  <!-- Modal 2: ออกคิว Walk-in (แทน browser prompt) -->
+  <!-- Modal 2: ออกคิว Walk-in -->
   <div id="walkin-modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-title">ออกบัตรคิว Walk-in (หน้าเคาน์เตอร์ / ผู้สูงอายุ)</div>
@@ -1346,6 +1642,22 @@
       <div style="display: flex; gap: 8px;">
         <button id="btn-confirm-modal-ok" class="btn btn-danger btn-full">ยืนยัน</button>
         <button id="btn-confirm-modal-cancel" class="btn btn-outline">ยกเลิก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 6: แจ้งเตือนเด่นชัดเมื่อถึงคิวของผู้รับบริการ -->
+  <div id="turn-alert-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="text-align: center; border: 3px solid var(--emerald-600);">
+      <div style="width: 56px; height: 56px; border-radius: 50%; background: var(--emerald-100); color: var(--emerald-600); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 10px;">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+      </div>
+      <div class="modal-title" style="color: #065f46; font-size: 20px; margin-bottom: 6px;">ถึงคิวของท่านแล้ว เชิญเข้ารับบริการ</div>
+      <div id="turn-alert-code" class="font-display tabular-nums" style="font-size: 56px; font-weight: 800; color: var(--dsd-purple-900); line-height: 1.1; margin: 6px 0;">--</div>
+      <p id="turn-alert-counter" style="font-size: 15.5px; font-weight: 700; color: var(--slate-700); margin-bottom: 18px;"></p>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button id="btn-turn-alert-replay" class="btn btn-outline btn-full">เล่นเสียงประกาศอีกครั้ง</button>
+        <button id="btn-turn-alert-ack" class="btn btn-success btn-full">รับทราบ / ปิดการแจ้งเตือน</button>
       </div>
     </div>
   </div>
