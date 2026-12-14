@@ -404,18 +404,30 @@ function unlockDeviceAlerts({ playTestTone = false, speakMessage = "" } = {}) {
   updateCitizenAlertButtonUI();
 }
 
-function sendSystemNotification(title, body) {
+async function sendSystemNotification(title, body) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+
+  const options = {
+    body,
+    icon: "./logo.png",
+    badge: "./logo.png",
+    tag: "dsd-lamphun-queue-alert",
+    renotify: true,
+    vibrate: [400, 150, 400],
+    data: { url: window.location.href }
+  };
+
   try {
-    if ("Notification" in window && Notification.permission === "granted") {
-      new Notification(title, {
-        body,
-        icon: "./logo.png",
-        tag: "dsd-lamphun-queue-alert",
-        renotify: true
-      });
+    if ("serviceWorker" in navigator) {
+      const registration = await navigator.serviceWorker.ready;
+      if (registration && registration.showNotification) {
+        await registration.showNotification(title, options);
+        return;
+      }
     }
+    new Notification(title, options);
   } catch {
-    // ข้ามบนเบราว์เซอร์ที่ไม่อนุญาต Notification constructor โดยตรง
+    // ข้ามบนอุปกรณ์ที่ไม่รองรับ System Notification
   }
 }
 
@@ -1830,6 +1842,10 @@ function updateHeaderDateTime() {
 
 function bootstrapApplication() {
   preloadThaiFemaleVoice();
+
+  if ("serviceWorker" in navigator && !appState.isTvMode) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
 
   // หากเปิดด้วย ?tv=1 ให้เข้าสู่โหมดจอทีวีแสดงผลทันที
   if (appState.isTvMode) {

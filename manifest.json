@@ -1,0 +1,25 @@
+{
+  "name": "ระบบจองคิวออนไลน์ สำนักงานพัฒนาฝีมือแรงงานลำพูน",
+  "short_name": "DSD Queue",
+  "description": "ระบบจองคิวและติดตามสถานะคิวออนไลน์ สำนักงานพัฒนาฝีมือแรงงานลำพูน",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f1f8",
+  "theme_color": "#36105e",
+  "icons": [
+    {
+      "src": "./logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
