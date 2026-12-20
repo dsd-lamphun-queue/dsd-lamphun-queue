@@ -31,6 +31,10 @@
           <div class="brand-title-row">
             <h1>สำนักงานพัฒนาฝีมือแรงงานลำพูน</h1>
             <span class="live-pill"><span class="live-dot"></span> LIVE</span>
+            <span id="tv-booking-pill" class="tv-booking-pill is-loading" role="status" aria-live="polite">
+              <span class="tv-booking-dot" aria-hidden="true"></span>
+              <span id="tv-booking-pill-text">กำลังตรวจสอบสถานะรับจอง...</span>
+            </span>
           </div>
           <p>ระบบแสดงผลและเรียกคิวบริการอัตโนมัติ (License DSD Lamphun)</p>
         </div>
@@ -54,20 +58,21 @@
 
     <div id="tv-board-grid" class="tv-board-grid"></div>
 
-    <footer class="tv-footer">
-      <div class="tv-footer-copy" style="max-width: 780px;">
-        <div class="font-display" style="font-size: 18px; font-weight: 700; color: var(--dsd-gold-400, #fbbf24);">
+    <footer id="tv-footer" class="tv-footer">
+      <div class="tv-footer-copy">
+        <div id="tv-footer-title" class="font-display tv-footer-title">
           ขอเชิญผู้รับบริการติดตามลำดับคิวบนหน้าจอนี้หรือบนโทรศัพท์มือถือของท่าน
         </div>
-        <div style="font-size: 15px; color: #dbeafe; margin-top: 3px;">
+        <div id="tv-footer-desc" class="tv-footer-desc">
           กรุณาเตรียมเอกสารและรอรับบริการใกล้เคาน์เตอร์เมื่อเหลือไม่เกิน 2 คิว เพื่อความสะดวกรวดเร็วในการให้บริการ
         </div>
       </div>
-      <div class="tv-qr-box">
+      <div id="tv-qr-box" class="tv-qr-box">
         <div id="tv-qr-holder"></div>
-        <div>
-          <div class="font-display" style="font-size: 15px; font-weight: 700; color: var(--dsd-900, #0b3f6d);">สแกนจองคิวออนไลน์</div>
-          <div style="font-size: 13px; color: var(--slate-500);">รับบัตรคิวและรับแจ้งเตือนบนมือถือ</div>
+        <div class="tv-qr-copy">
+          <span id="tv-qr-badge" class="tv-qr-status-chip hidden">ปิดรับจองออนไลน์</span>
+          <div id="tv-qr-title" class="font-display tv-qr-title">สแกนจองคิวออนไลน์</div>
+          <div id="tv-qr-subtitle" class="tv-qr-subtitle">รับบัตรคิวและรับแจ้งเตือนบนมือถือ</div>
         </div>
       </div>
     </footer>
