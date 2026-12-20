@@ -1,5 +1,5 @@
 /* ============================================================================
- * CITIZEN PAGE CONTROLLER (index.html)
+ * CITIZEN PAGE CONTROLLER (index.html) - WITH WEB PUSH & PWA SUPPORT
  * ========================================================================== */
 
 import {
@@ -44,6 +44,13 @@ import {
   renderTicketQrCode,
   saveTicketAsImage
 } from "./ticket.js";
+import {
+  isIosDevice,
+  isRunningAsStandalonePwa,
+  isPushRegisteredForTicket,
+  registerTicketForBackgroundPush,
+  unregisterTicketBackgroundPush
+} from "./push.js";
 
 const citizenState = {
   todayKey: getTodayDateKey(),
@@ -52,7 +59,8 @@ const citizenState = {
   myTicket: null,
   pendingConfirmCallback: null,
   lastNotifiedSignature: "",
-  lastTurnSpeechText: ""
+  lastTurnSpeechText: "",
+  deferredInstallPrompt: null
 };
 
 /* ============================================================================
@@ -80,12 +88,69 @@ function closeAllModals() {
 function updateCitizenAlertButtonUI() {
   const btn = document.getElementById("btn-enable-audio");
   if (!btn) return;
-  if (isAudioUnlocked()) {
+
+  const pushReady = isPushRegisteredForTicket(citizenState.myTicket, citizenState.todayKey);
+  if (pushReady) {
     btn.className = "btn btn-success";
-    btn.innerHTML = `${SVG_ICONS.bellActive}<span>เปิดแจ้งเตือนเสียงและสั่นแล้ว</span>`;
+    btn.innerHTML = `${SVG_ICONS.bellActive}<span>เปิดแจ้งเตือนล็อกหน้าจอ + เสียงแล้ว</span>`;
+  } else if (isAudioUnlocked()) {
+    btn.className = "btn btn-success";
+    btn.innerHTML = `${SVG_ICONS.bellActive}<span>เปิดเสียงและสั่นแล้ว (แตะเปิดแจ้งเตือนล็อกจอ)</span>`;
   } else {
     btn.className = "btn btn-gold";
-    btn.innerHTML = `${SVG_ICONS.bell}<span>เปิดเสียงและสั่นแจ้งเตือน</span>`;
+    btn.innerHTML = `${SVG_ICONS.bell}<span>เปิดแจ้งเตือนเสียง สั่น และล็อกหน้าจอ</span>`;
+  }
+}
+
+function updatePwaTipBannerUI() {
+  const banner = document.getElementById("pwa-tip-banner");
+  const descEl = document.getElementById("pwa-tip-desc");
+  const installBtn = document.getElementById("btn-install-pwa");
+  if (!banner || !descEl || !installBtn) return;
+
+  if (isIosDevice() && !isRunningAsStandalonePwa()) {
+    descEl.textContent =
+      "สำหรับ iPhone/iPad: แตะปุ่มแชร์ (Share) ด้านล่าง แล้วเลือก 'เพิ่มไปยังหน้าจอโฮม' จากนั้นเปิดจากไอคอนหน้าจอเพื่อรับแจ้งเตือนขณะล็อกหน้าจอ";
+    installBtn.classList.add("hidden");
+    banner.classList.remove("hidden");
+    return;
+  }
+
+  if (citizenState.deferredInstallPrompt && !isRunningAsStandalonePwa()) {
+    descEl.textContent =
+      "ติดตั้งเป็นแอปไว้บนหน้าจอหลัก เพื่อรับป้ายแจ้งเตือนคิวได้สะดวกแม้สลับแอปหรือล็อกหน้าจอ";
+    installBtn.classList.remove("hidden");
+    banner.classList.remove("hidden");
+    return;
+  }
+
+  banner.classList.add("hidden");
+}
+
+async function syncBackgroundPushSubscription(showFeedbackToast = false) {
+  if (!citizenState.myTicket) return;
+
+  const result = await registerTicketForBackgroundPush(
+    citizenState.myTicket,
+    citizenState.todayKey
+  );
+  updateCitizenAlertButtonUI();
+  updatePwaTipBannerUI();
+
+  if (!showFeedbackToast) return;
+
+  const feedbackMessages = {
+    subscribed: "ลงทะเบียนแจ้งเตือนขณะล็อกหน้าจอ เสียง และระบบสั่นเรียบร้อยแล้ว",
+    ios_needs_pwa: "เปิดเสียงและสั่นแล้ว (บน iPhone กรุณากดแชร์ > เพิ่มไปยังหน้าจอโฮม เพื่อรับแจ้งเตือนตอนล็อกจอ)",
+    permission_denied: "ระบบถูกปิดกั้นการแจ้งเตือน กรุณาเปิดสิทธิ์ 'การแจ้งเตือน' ที่การตั้งค่าเบราว์เซอร์",
+    missing_vapid_key: "เปิดเสียงและสั่นแล้ว (ผู้ดูแลยังไม่ได้ตั้งค่า VAPID Key สำหรับแจ้งเตือนเบื้องหลัง)",
+    unsupported: "เปิดเสียงและสั่นแล้ว (เบราว์เซอร์นี้ไม่รองรับแจ้งเตือนเบื้องหลัง)",
+    no_token: "ไม่สามารถออก FCM Token ได้ กรุณาลองลบแอปหน้าจอโฮมแล้วเพิ่มใหม่",
+    error: `ลงทะเบียนแจ้งเตือนล็อกจอไม่สำเร็จ: ${result.message || "ไม่ทราบสาเหตุ"}`
+  };
+
+  if (feedbackMessages[result.status]) {
+    showToast(feedbackMessages[result.status]);
   }
 }
 
@@ -201,8 +266,9 @@ function renderCitizenTicket() {
 
   renderTicketQrCode(ticket, citizenState.todayKey);
   updateCitizenAlertButtonUI();
+  updatePwaTipBannerUI();
   updateTicketProgressSteps(metrics.stage);
-  updateTicketWaitBox(metrics, ticket.queue_code, typeConfig.counterName);
+  updateTicketWaitBox(metrics, ticket, typeConfig.counterName);
 }
 
 function updateTicketProgressSteps(stage) {
@@ -222,7 +288,8 @@ function updateTicketProgressSteps(stage) {
   }
 }
 
-function updateTicketWaitBox(metrics, queueCode, counterName) {
+function updateTicketWaitBox(metrics, ticket, counterName) {
+  const queueCode = ticket.queue_code;
   const ticketCard = document.getElementById("my-ticket-card");
   const waitBox = document.getElementById("ticket-wait-box");
   const headlineEl = document.getElementById("ticket-status-headline");
@@ -233,13 +300,15 @@ function updateTicketWaitBox(metrics, queueCode, counterName) {
   ticketCard.classList.toggle("ticket-alert-pulse", metrics.stage === "serving");
   rateBadgeEl.textContent = `เจ้าหน้าที่กำหนดเวลารอเฉลี่ย ~${metrics.avgMinutes} นาที / คิว`;
 
+  const lastCallAt = Number(citizenState.publicBoard.last_call_at?.[ticket.queue_type] || 0);
+
   const stageRenderer = {
     serving: () => {
       waitBox.classList.add("is-serving");
       headlineEl.textContent = "ถึงคิวของท่านแล้ว เชิญเข้ารับบริการ";
       detailEl.textContent = `กรุณาแสดงหน้าจอนี้ที่ ${counterName}`;
       triggerCitizenAlertOnce({
-        signature: `${queueCode}_serving`,
+        signature: `${queueCode}_serving_${lastCallAt}`,
         level: "serving",
         queueCode,
         counterName,
@@ -282,8 +351,16 @@ function updateTicketWaitBox(metrics, queueCode, counterName) {
 }
 
 function triggerCitizenAlertOnce({ signature, level, queueCode, counterName, speechText }) {
-  if (citizenState.lastNotifiedSignature === signature) return;
+  const sessionKey = `dsd_last_alert_${citizenState.todayKey}_${queueCode}`;
+  const storedSignature = sessionStorage.getItem(sessionKey) || "";
+
+  if (citizenState.lastNotifiedSignature === signature || storedSignature === signature) {
+    citizenState.lastNotifiedSignature = signature;
+    return;
+  }
+
   citizenState.lastNotifiedSignature = signature;
+  sessionStorage.setItem(sessionKey, signature);
   citizenState.lastTurnSpeechText = speechText;
 
   showToast(speechText);
@@ -293,6 +370,7 @@ function triggerCitizenAlertOnce({ signature, level, queueCode, counterName, spe
   );
 
   if (level === "serving") {
+    stopRepeatingTurnAlert();
     triggerDeviceVibration([400, 150, 400, 150, 600]);
     announceWithThaiFemaleVoice(speechText, "serving");
 
@@ -313,9 +391,16 @@ function triggerCitizenAlertOnce({ signature, level, queueCode, counterName, spe
 
 function saveMyTicketLocally(ticket) {
   citizenState.myTicket = ticket;
+  citizenState.lastNotifiedSignature = "";
+  sessionStorage.removeItem(`dsd_last_alert_${citizenState.todayKey}_${ticket.queue_code}`);
   resetRenderedTicketQrCache();
   localStorage.setItem(`dsd_ticket_${citizenState.todayKey}`, JSON.stringify(ticket));
   renderCitizenTicket();
+
+  // หากเคยอนุญาตแจ้งเตือนไว้แล้ว ให้ผูก FCM Token กับคิวนี้ให้อัตโนมัติทันที
+  if ("Notification" in window && Notification.permission === "granted") {
+    syncBackgroundPushSubscription(false);
+  }
 }
 
 function restoreMyTicketFromStorage() {
@@ -361,6 +446,27 @@ function restoreMyTicketFromStorage() {
  * ========================================================================== */
 
 function bindCitizenEvents() {
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    citizenState.deferredInstallPrompt = event;
+    updatePwaTipBannerUI();
+  });
+
+  window.addEventListener("appinstalled", () => {
+    citizenState.deferredInstallPrompt = null;
+    updatePwaTipBannerUI();
+    showToast("ติดตั้งแอปไว้บนหน้าจอหลักเรียบร้อยแล้ว");
+  });
+
+  document.getElementById("btn-install-pwa")?.addEventListener("click", async () => {
+    const promptEvent = citizenState.deferredInstallPrompt;
+    if (!promptEvent) return;
+    promptEvent.prompt();
+    await promptEvent.userChoice;
+    citizenState.deferredInstallPrompt = null;
+    updatePwaTipBannerUI();
+  });
+
   document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
     backdrop.addEventListener("click", (event) => {
       if (event.target === backdrop) closeAllModals();
@@ -427,13 +533,21 @@ function bindCitizenEvents() {
     }
   });
 
-  document.getElementById("btn-enable-audio").addEventListener("click", () => {
-    unlockDeviceAlerts({
+  document.getElementById("btn-enable-audio").addEventListener("click", async () => {
+    const permissionPromise =
+      "Notification" in window && Notification.permission === "default"
+        ? Notification.requestPermission().catch(() => "denied")
+        : Promise.resolve("Notification" in window ? Notification.permission : "denied");
+
+    const audioPromise = unlockDeviceAlerts({
       playTestTone: true,
-      requestOsBanner: true,
+      requestOsBanner: false,
       speakMessage: "เปิดแจ้งเตือนเสียงและระบบสั่นเรียบร้อยแล้วค่ะ ระบบจะแจ้งเตือนทันทีเมื่อใกล้ถึงคิวของท่าน",
       onStateChange: updateCitizenAlertButtonUI
     });
+
+    await Promise.all([permissionPromise, audioPromise]);
+    await syncBackgroundPushSubscription(true);
   });
 
   document.getElementById("btn-save-ticket-image").addEventListener("click", () => {
@@ -456,6 +570,7 @@ function bindCitizenEvents() {
       "กลับหน้าจองคิว",
       false,
       async () => {
+        await unregisterTicketBackgroundPush(citizenState.myTicket, citizenState.todayKey);
         localStorage.removeItem(`dsd_ticket_${citizenState.todayKey}`);
         citizenState.myTicket = null;
         resetRenderedTicketQrCache();
@@ -517,7 +632,6 @@ function updateHeaderDateTime() {
 }
 
 function bootstrapCitizenApp() {
-  // รองรับลิงก์ ?tv=1 เดิมที่อาจบุ๊กมาร์กไว้ ให้พาไปหน้า tv.html อัตโนมัติ
   if (new URLSearchParams(window.location.search).get("tv") === "1") {
     window.location.replace("./tv.html");
     return;
@@ -540,6 +654,10 @@ function bootstrapCitizenApp() {
   renderLiveBoard();
   renderCitizenTicket();
   bindCitizenEvents();
+
+  if (citizenState.myTicket && "Notification" in window && Notification.permission === "granted") {
+    syncBackgroundPushSubscription(false);
+  }
 
   subscribePublicBoard(citizenState.todayKey, (board) => {
     citizenState.publicBoard = board;

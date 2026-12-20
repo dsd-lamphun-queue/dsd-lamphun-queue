@@ -174,6 +174,7 @@ export async function callNextWaitingQueue(todayKey, queueTypeKey, adminBookings
 
   const nextBooking = waitingList[0];
   const currentServingOrder = publicBoard?.serving?.[queueTypeKey] ?? 0;
+  const now = Date.now();
   const updates = {};
 
   currentlyServing.forEach((prevItem) => {
@@ -181,15 +182,81 @@ export async function callNextWaitingQueue(todayKey, queueTypeKey, adminBookings
   });
 
   updates[`private_bookings/${todayKey}/${nextBooking.booking_id}/status`] = "serving";
-  updates[`private_bookings/${todayKey}/${nextBooking.booking_id}/called_at`] = Date.now();
+  updates[`private_bookings/${todayKey}/${nextBooking.booking_id}/called_at`] = now;
   updates[`public_board/${todayKey}/serving/${queueTypeKey}`] = Math.max(
     currentServingOrder,
     nextBooking.order_number
   );
   updates[`public_board/${todayKey}/serving_code/${queueTypeKey}`] = nextBooking.queue_code;
+  updates[`public_board/${todayKey}/last_call_at/${queueTypeKey}`] = now;
 
   await update(ref(database), updates);
-  return { status: "called", booking: nextBooking };
+  return {
+    status: "called",
+    booking: { ...nextBooking, status: "serving", called_at: now }
+  };
+}
+
+export async function recallCurrentServingQueue(todayKey, booking) {
+  const now = Date.now();
+  const updates = {
+    [`private_bookings/${todayKey}/${booking.booking_id}/called_at`]: now,
+    [`public_board/${todayKey}/last_call_at/${booking.queue_type}`]: now
+  };
+  await update(ref(database), updates);
+  return { ...booking, called_at: now };
+}
+
+export async function resetQueueTypeForToday(todayKey, queueTypeKey) {
+  const typeConfig = QUEUE_TYPES[queueTypeKey];
+  if (!typeConfig) {
+    throw new Error("ไม่พบประเภทบริการที่ต้องการรีเซ็ต");
+  }
+
+  const [countersSnap, bookingsSnap, phoneSnap] = await Promise.all([
+    get(ref(database, `public_board/${todayKey}/counters`)),
+    get(ref(database, `private_bookings/${todayKey}`)),
+    get(ref(database, `phone_lookup/${todayKey}`))
+  ]);
+
+  const updates = {
+    [`public_board/${todayKey}/counters/${queueTypeKey}`]: 0,
+    [`public_board/${todayKey}/serving/${queueTypeKey}`]: 0,
+    [`public_board/${todayKey}/serving_code/${queueTypeKey}`]: "-",
+    [`public_board/${todayKey}/last_call_at/${queueTypeKey}`]: null,
+    [`push_tokens/${todayKey}/${queueTypeKey}`]: null
+  };
+
+  // หากใช้โควตารวมกับประเภทอื่น (เช่น สัมภาษณ์รอบเช้า/รอบบ่าย) ให้คำนวณโควตาคงเหลือใหม่
+  if (typeConfig.quotaKey !== queueTypeKey) {
+    const currentCounters = countersSnap.exists() ? countersSnap.val() : {};
+    const remainingSharedCount = Object.values(QUEUE_TYPES)
+      .filter((t) => t.quotaKey === typeConfig.quotaKey && t.key !== queueTypeKey)
+      .reduce((sum, t) => sum + Number(currentCounters[t.key] || 0), 0);
+    updates[`public_board/${todayKey}/counters/${typeConfig.quotaKey}`] = remainingSharedCount;
+  }
+
+  // ลบเฉพาะรายการจองของประเภทนี้
+  if (bookingsSnap.exists()) {
+    const allBookings = bookingsSnap.val();
+    Object.entries(allBookings).forEach(([bookingId, item]) => {
+      if (item && item.queue_type === queueTypeKey) {
+        updates[`private_bookings/${todayKey}/${bookingId}`] = null;
+      }
+    });
+  }
+
+  // ลบเฉพาะข้อมูลค้นหาเบอร์โทรของประเภทนี้ เพื่อให้เบอร์เดิมจองใหม่ได้
+  if (phoneSnap.exists()) {
+    const allPhones = phoneSnap.val();
+    Object.entries(allPhones).forEach(([phoneHash, item]) => {
+      if (item && item.queue_type === queueTypeKey) {
+        updates[`phone_lookup/${todayKey}/${phoneHash}`] = null;
+      }
+    });
+  }
+
+  await update(ref(database), updates);
 }
 
 export async function createAdditionalAdminAccount(displayName, email, password) {

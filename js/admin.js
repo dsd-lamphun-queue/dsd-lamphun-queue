@@ -7,7 +7,8 @@ import {
   DEFAULT_QUEUE_TYPE_KEY,
   STATUS_META,
   SVG_ICONS,
-  CLOCK_REFRESH_INTERVAL_MS
+  CLOCK_REFRESH_INTERVAL_MS,
+  PUSH_API_ENDPOINT
 } from "./config.js";
 import {
   getPageUrl,
@@ -33,6 +34,8 @@ import {
   subscribePublicBoard,
   reserveQueueSlot,
   callNextWaitingQueue,
+  recallCurrentServingQueue,
+  resetQueueTypeForToday,
   createAdditionalAdminAccount
 } from "./firebase.js";
 import {
@@ -216,6 +219,11 @@ function renderAdminQueueTable() {
   renderAdminTabs();
 
   const activeConfig = QUEUE_TYPES[adminState.activeAdminTab];
+  const resetActiveBtn = document.getElementById("btn-reset-active-type");
+  if (resetActiveBtn) {
+    resetActiveBtn.textContent = `รีเซ็ตคิวเฉพาะ: ${activeConfig?.shortLabel || adminState.activeAdminTab}`;
+  }
+
   const tabItems = adminState.adminBookings
     .filter((item) => item.queue_type === adminState.activeAdminTab)
     .sort((a, b) => a.order_number - b.order_number);
@@ -350,6 +358,39 @@ function subscribeAdminDataRealtime() {
  * EVENT LISTENERS & BOOTSTRAP
  * ========================================================================== */
 
+async function triggerServerQueuePush(booking, { recallOnly = false } = {}) {
+  if (!PUSH_API_ENDPOINT || !booking || !auth.currentUser) return;
+  const typeConfig = QUEUE_TYPES[booking.queue_type];
+  if (!typeConfig) return;
+
+  try {
+    const idToken = await auth.currentUser.getIdToken();
+    const avgMinutes =
+      adminState.publicBoard.avg_wait_minutes?.[booking.queue_type] ??
+      typeConfig.defaultAvgMinutes;
+
+    await fetch(PUSH_API_ENDPOINT, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${idToken}`
+      },
+      body: JSON.stringify({
+        todayKey: adminState.todayKey,
+        queueType: booking.queue_type,
+        calledOrder: Number(booking.order_number),
+        calledCode: booking.queue_code,
+        counterName: typeConfig.counterName,
+        avgMinutes: Number(avgMinutes),
+        calledAt: Number(booking.called_at || Date.now()),
+        recallOnly
+      })
+    });
+  } catch (error) {
+    console.warn("[Admin Push Trigger] Skipped:", error.message);
+  }
+}
+
 function bindAdminEvents() {
   document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
     backdrop.addEventListener("click", (event) => {
@@ -441,6 +482,7 @@ function bindAdminEvents() {
       );
       if (result.status === "called") {
         announceCalledBooking(result.booking);
+        triggerServerQueuePush(result.booking, { recallOnly: false });
       } else if (result.status === "finished_only") {
         showToast("ปิดสถานะคิวปัจจุบันเป็นเสร็จสิ้นบริการแล้ว (ไม่มีคิวถัดไปรออยู่)");
       } else {
@@ -451,13 +493,27 @@ function bindAdminEvents() {
     }
   });
 
-  // เรียกซ้ำคิวปัจจุบัน
-  document.getElementById("btn-recall-current").addEventListener("click", () => {
+  // เรียกซ้ำคิวปัจจุบัน (บันทึกเวลาเรียกซ้ำลงฐานข้อมูลให้มือถือประชาชนเด้งเตือนใหม่ทุกครั้ง)
+  const recallBtn = document.getElementById("btn-recall-current");
+  recallBtn.addEventListener("click", async () => {
     const servingItem = adminState.adminBookings.find(
       (item) => item.queue_type === adminState.activeAdminTab && item.status === "serving"
     );
     if (!servingItem) return showToast("ยังไม่มีคิวที่กำลังเรียกในขณะนี้");
-    announceCalledBooking(servingItem);
+
+    recallBtn.disabled = true;
+    try {
+      const updatedBooking = await recallCurrentServingQueue(adminState.todayKey, servingItem);
+      announceCalledBooking(updatedBooking);
+      triggerServerQueuePush(updatedBooking, { recallOnly: true });
+      showToast(`ส่งสัญญาณเรียกซ้ำหมายเลข ${updatedBooking.queue_code} แล้ว`);
+    } catch (error) {
+      showToast(`ไม่สามารถเรียกซ้ำได้: ${error.message}`);
+    } finally {
+      setTimeout(() => {
+        recallBtn.disabled = false;
+      }, 3000);
+    }
   });
 
   // Walk-in Modal
@@ -534,6 +590,33 @@ function bindAdminEvents() {
       });
       return showToast("คืนสถานะกลับเป็นรอเรียกเรียบร้อยแล้ว");
     }
+  });
+
+  // รีเซ็ตคิวเฉพาะประเภทที่กำลังเปิดอยู่
+  document.getElementById("btn-reset-active-type")?.addEventListener("click", () => {
+    const targetTypeKey = adminState.activeAdminTab;
+    const typeLabel = QUEUE_TYPES[targetTypeKey]?.shortLabel || targetTypeKey;
+
+    openConfirmActionModal(
+      `ยืนยันการรีเซ็ตคิวเฉพาะ "${typeLabel}"`,
+      `ข้อมูลการจอง เลขคิว และการค้นหาเบอร์โทรของ "${typeLabel}" ในวันนี้จะถูกล้างและเริ่มนับ 0 ใหม่ (ไม่กระทบคิวของบริการประเภทอื่น)`,
+      "ยืนยันรีเซ็ตเฉพาะประเภทนี้",
+      true,
+      async () => {
+        await resetQueueTypeForToday(adminState.todayKey, targetTypeKey);
+
+        // ล้างบัตรคิวในเครื่องนี้เฉพาะกรณีที่ตรงกับประเภทที่ถูกรีเซ็ต
+        const storageKey = `dsd_ticket_${adminState.todayKey}`;
+        try {
+          const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+          if (saved && saved.queue_type === targetTypeKey) {
+            localStorage.removeItem(storageKey);
+          }
+        } catch {}
+
+        showToast(`รีเซ็ตคิวเฉพาะ "${typeLabel}" เรียบร้อยแล้ว`);
+      }
+    );
   });
 
   // จัดการบัญชีเจ้าหน้าที่ (เฉพาะแอดมินหลัก)
@@ -634,17 +717,18 @@ function bindAdminEvents() {
   });
   document.getElementById("btn-close-qr").addEventListener("click", closeAllModals);
 
-  // รีเซ็ตคิววันนี้ทั้งหมด
+  // รีเซ็ตคิววันนี้ทั้งหมด (ทุกประเภท)
   document.getElementById("btn-reset-today").addEventListener("click", () => {
     openConfirmActionModal(
       "ยืนยันการรีเซ็ตคิวทั้งหมดของวันนี้",
-      "ข้อมูลการจองและหมายเลขคิวทั้งหมดของวันนี้จะถูกล้างและเริ่มนับ 0 ใหม่ (แนะนำให้ส่งออก Excel เก็บไว้ก่อน)",
+      "ข้อมูลการจองและหมายเลขคิวทั้งหมดทุกประเภทบริการของวันนี้จะถูกล้างและเริ่มนับ 0 ใหม่ (แนะนำให้ส่งออก Excel เก็บไว้ก่อน)",
       "ยืนยันรีเซ็ตคิวทั้งหมด",
       true,
       async () => {
         await set(ref(database, `public_board/${adminState.todayKey}`), createEmptyPublicBoard());
         await set(ref(database, `private_bookings/${adminState.todayKey}`), null);
         await set(ref(database, `phone_lookup/${adminState.todayKey}`), null);
+        await set(ref(database, `push_tokens/${adminState.todayKey}`), null);
         localStorage.removeItem(`dsd_ticket_${adminState.todayKey}`);
         showToast("รีเซ็ตล้างคิววันนี้ทั้งหมดเรียบร้อยแล้ว");
       }
