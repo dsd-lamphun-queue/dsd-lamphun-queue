@@ -1,6 +1,6 @@
 /* ============================================================================
  * CITIZEN PAGE CONTROLLER (index.html)
- * MODERN UI + 2-TAB NAVIGATION + COLLAPSIBLE LIVE BOARD + MULTI-TICKET + PUSH
+ * MODERN UI + 2-TAB NAVIGATION + COLLAPSIBLE LIVE BOARD + BOOKING GATE + PUSH
  * ========================================================================== */
 
 import {
@@ -15,6 +15,8 @@ import {
   formatThaiDateShort,
   formatThaiClockNow,
   createEmptyPublicBoard,
+  isOnlineBookingOpen,
+  getBookingCloseMeta,
   sanitizePhoneDigits,
   escapeHtml,
   validateBookingPayload,
@@ -455,6 +457,7 @@ function renderLiveBoard() {
   }
 
   renderServiceSelector();
+  renderOnlineBookingAvailability();
 }
 
 function renderServiceSelector() {
@@ -498,9 +501,53 @@ function renderServiceSelector() {
   updateSubmitButtonState();
 }
 
+function renderOnlineBookingAvailability() {
+  const closedBanner = document.getElementById("booking-closed-banner");
+  const bookingFormCard = document.getElementById("booking-form-card");
+  const heroBadge = document.getElementById("hero-booking-status-badge");
+  const heroBadgeText = document.getElementById("hero-booking-status-text");
+
+  if (!citizenState.hasLoadedBoard) {
+    closedBanner?.classList.add("hidden");
+    return;
+  }
+
+  const isOpen = isOnlineBookingOpen(citizenState.publicBoard);
+  const closeMeta = getBookingCloseMeta(citizenState.publicBoard);
+
+  closedBanner?.classList.toggle("hidden", isOpen);
+  bookingFormCard?.classList.toggle("hidden", !isOpen);
+
+  if (heroBadge) heroBadge.classList.toggle("is-closed", !isOpen);
+  if (heroBadgeText) {
+    heroBadgeText.textContent = isOpen
+      ? "เปิดลงทะเบียนคิวออนไลน์ • สำนักงานพัฒนาฝีมือแรงงานลำพูน"
+      : `${closeMeta.badge} • สำนักงานพัฒนาฝีมือแรงงานลำพูน`;
+  }
+
+  if (!isOpen) {
+    const badgeEl = document.getElementById("booking-closed-badge");
+    const titleEl = document.getElementById("booking-closed-title");
+    const descEl = document.getElementById("booking-closed-desc");
+    if (badgeEl) badgeEl.textContent = closeMeta.badge;
+    if (titleEl) titleEl.textContent = closeMeta.title;
+    if (descEl) descEl.textContent = closeMeta.description;
+  }
+}
+
 function updateSubmitButtonState() {
   const submitBtn = document.getElementById("btn-submit-booking");
   if (!submitBtn) return;
+  if (!citizenState.hasLoadedBoard) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = "กำลังตรวจสอบสถานะระบบ...";
+    return;
+  }
+  if (!isOnlineBookingOpen(citizenState.publicBoard)) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = "ขณะนี้ปิดรับลงทะเบียนคิวออนไลน์";
+    return;
+  }
   if (citizenState.isSubmittingBooking) {
     submitBtn.disabled = true;
     submitBtn.textContent = "กำลังออกบัตรคิว...";
@@ -891,11 +938,12 @@ function bindCitizenEvents() {
     setLiveBoardOpen(false);
   });
 
-  // ปุ่มในหน้า Empty State ของแท็บ บัตรคิวของฉัน
+  // ปุ่มในหน้า Empty State และกล่องแจ้งปิดระบบ
   document.getElementById("btn-empty-go-booking")?.addEventListener("click", () => {
     switchActiveView("booking", true);
   });
   document.getElementById("btn-empty-open-lookup")?.addEventListener("click", openLookupModal);
+  document.getElementById("btn-closed-open-lookup")?.addEventListener("click", openLookupModal);
 
   // สลับดูบัตรคิวเมื่อมีหลายคิว
   document.getElementById("my-tickets-switcher")?.addEventListener("click", (event) => {
@@ -935,6 +983,11 @@ function bindCitizenEvents() {
   document.getElementById("citizen-booking-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (citizenState.isSubmittingBooking) return;
+
+    if (!isOnlineBookingOpen(citizenState.publicBoard)) {
+      const closeMeta = getBookingCloseMeta(citizenState.publicBoard);
+      return showToast(`${closeMeta.title} (${closeMeta.badge})`);
+    }
 
     unlockDeviceAlerts({
       playTestTone: false,
