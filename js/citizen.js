@@ -1,5 +1,6 @@
 /* ============================================================================
- * CITIZEN PAGE CONTROLLER (index.html) - COMPACT BOARD, QUICK LOOKUP & MULTI-TICKET
+ * CITIZEN PAGE CONTROLLER (index.html)
+ * MODERN UI + 2-TAB NAVIGATION + COLLAPSIBLE LIVE BOARD + MULTI-TICKET + PUSH
  * ========================================================================== */
 
 import {
@@ -52,15 +53,29 @@ import {
   unregisterTicketBackgroundPush
 } from "./push.js";
 
+const SERVICE_ICONS = {
+  general: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>`,
+  interview_morning: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v8"/><path d="m4.93 10.93 1.41 1.41"/><path d="M2 18h2"/><path d="M20 18h2"/><path d="m19.07 10.93-1.41 1.41"/><path d="M22 22H2"/><path d="m8 6 4-4 4 4"/><path d="M16 18a4 4 0 0 0-8 0"/></svg>`,
+  interview_afternoon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10V2"/><path d="m4.93 10.93 1.41 1.41"/><path d="M2 18h2"/><path d="M20 18h2"/><path d="m19.07 10.93-1.41 1.41"/><path d="M22 22H2"/><path d="m16 6-4 4-4-4"/><path d="M16 18a4 4 0 0 0-8 0"/></svg>`,
+  promotion: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>`,
+  testing: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>`,
+  assessment_cert: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><circle cx="10" cy="14" r="2"/><path d="m10 16-1 4 1-.5 1 .5-1-4"/></svg>`,
+  other: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>`
+};
+
+function getServiceIconSvg(queueTypeKey) {
+  return SERVICE_ICONS[queueTypeKey] || SERVICE_ICONS.other;
+}
+
 const citizenState = {
   todayKey: getTodayDateKey(),
   selectedBookingType: DEFAULT_QUEUE_TYPE_KEY,
   publicBoard: createEmptyPublicBoard(),
   hasLoadedBoard: false,
-  isLiveBoardExpanded: false,
+  activeView: "booking", // "booking" | "ticket"
+  isLiveBoardOpen: false,
   myTicket: null,
   myTickets: [],
-  isBookingAnother: false,
   isSubmittingBooking: false,
   pendingConfirmCallback: null,
   lastNotifiedSignature: "",
@@ -69,356 +84,46 @@ const citizenState = {
 };
 
 /* ============================================================================
- * COMPACT COLLAPSIBLE LIVE BOARD & QUICK LOOKUP UI (ไม่กระทบ HTML/CSS เดิม)
+ * NAVIGATION & COLLAPSIBLE LIVE BOARD HELPERS
  * ========================================================================== */
 
-function injectCompactCitizenStyles() {
-  if (document.getElementById("dsd-compact-ui-style")) return;
+function renderNavigationTabs() {
+  const buttons = document.querySelectorAll("#citizen-nav-switcher .nav-pill-btn[data-nav-view]");
+  buttons.forEach((btn) => {
+    const isActive = btn.dataset.navView === citizenState.activeView;
+    btn.classList.toggle("is-active", isActive);
+    btn.setAttribute("aria-current", isActive ? "page" : "false");
+  });
 
-  const styleEl = document.createElement("style");
-  styleEl.id = "dsd-compact-ui-style";
-  styleEl.textContent = `
-    .dsd-board-collapsed {
-      display: none !important;
-    }
-
-    .dsd-live-toggle-panel {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-
-    .dsd-live-toggle-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 12px;
-      border-radius: 14px;
-      background: linear-gradient(135deg, #f8f5ff 0%, #f3ecff 100%);
-      border: 1px solid #e2d4f8;
-      cursor: pointer;
-      user-select: none;
-    }
-
-    .dsd-live-toggle-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-    }
-
-    .dsd-live-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 999px;
-      background: #16a34a;
-      box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.18);
-      flex-shrink: 0;
-    }
-
-    .dsd-live-toggle-title {
-      font-weight: 700;
-      font-size: 0.94rem;
-      color: var(--dsd-purple-900, #3b1366);
-      line-height: 1.25;
-    }
-
-    .dsd-live-toggle-sub {
-      font-size: 0.76rem;
-      color: var(--slate-500, #64748b);
-    }
-
-    .dsd-live-toggle-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      border: 1px solid #d4bdf5;
-      background: #ffffff;
-      color: var(--dsd-purple-900, #4c1d95);
-      font-size: 0.8rem;
-      font-weight: 700;
-      font-family: inherit;
-      cursor: pointer;
-      white-space: nowrap;
-      flex-shrink: 0;
-      transition: background 0.15s ease, transform 0.15s ease;
-    }
-
-    .dsd-live-toggle-btn:hover {
-      background: #f5effe;
-    }
-
-    .dsd-live-chevron {
-      display: inline-flex;
-      transition: transform 0.2s ease;
-    }
-
-    .dsd-live-chevron.is-open {
-      transform: rotate(180deg);
-    }
-
-    .dsd-live-mini-strip {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: thin;
-    }
-
-    .dsd-live-mini-chip {
-      flex: 0 0 auto;
-      min-width: 122px;
-      max-width: 165px;
-      padding: 8px 10px;
-      border-radius: 12px;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-top: 3px solid var(--dsd-purple-700, #5b21b6);
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      cursor: pointer;
-      text-align: left;
-      font-family: inherit;
-    }
-
-    .dsd-live-mini-chip.is-gold {
-      border-top-color: #d97706;
-    }
-
-    .dsd-mini-name {
-      font-size: 0.72rem;
-      font-weight: 600;
-      color: var(--slate-600, #475569);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .dsd-mini-row {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 6px;
-    }
-
-    .dsd-mini-code {
-      font-size: 1.08rem;
-      font-weight: 800;
-      color: var(--dsd-purple-900, #3b1366);
-      letter-spacing: 0.02em;
-    }
-
-    .dsd-live-mini-chip.is-gold .dsd-mini-code {
-      color: #b45309;
-    }
-
-    .dsd-mini-wait {
-      font-size: 0.72rem;
-      color: var(--slate-500, #64748b);
-      white-space: nowrap;
-    }
-
-    .dsd-quick-lookup-card {
-      background: linear-gradient(135deg, #fffdf7 0%, #faf5ff 100%);
-      border: 1.5px solid #e4d4fa;
-      border-radius: 18px;
-      padding: 14px 16px;
-      margin-bottom: 16px;
-      box-shadow: 0 4px 14px rgba(59, 19, 102, 0.06);
-    }
-
-    .dsd-quick-lookup-head {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 10px;
-    }
-
-    .dsd-quick-lookup-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      background: var(--dsd-purple-900, #4c1d95);
-      color: #ffffff;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-
-    .dsd-quick-lookup-title {
-      font-size: 0.96rem;
-      font-weight: 700;
-      color: var(--dsd-purple-900, #3b1366);
-      line-height: 1.25;
-    }
-
-    .dsd-quick-lookup-desc {
-      font-size: 0.78rem;
-      color: var(--slate-600, #475569);
-      margin-top: 2px;
-    }
-
-    .dsd-quick-lookup-form {
-      display: flex;
-      gap: 8px;
-      align-items: stretch;
-    }
-
-    .dsd-quick-lookup-input {
-      flex: 1 1 auto;
-      min-width: 0;
-      padding: 10px 12px;
-      border-radius: 12px;
-      border: 1.5px solid #d8c7f2;
-      background: #ffffff;
-      font-size: 0.95rem;
-      font-family: inherit;
-      color: var(--slate-900, #0f172a);
-      outline: none;
-    }
-
-    .dsd-quick-lookup-input:focus {
-      border-color: var(--dsd-purple-700, #6d28d9);
-      box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.14);
-    }
-
-    .dsd-quick-lookup-btn {
-      flex: 0 0 auto;
-      padding: 10px 16px;
-      border-radius: 12px;
-      white-space: nowrap;
-      font-weight: 700;
-    }
-
-    @media (max-width: 420px) {
-      .dsd-live-toggle-bar {
-        padding: 9px 10px;
-      }
-      .dsd-quick-lookup-form {
-        flex-direction: column;
-      }
-      .dsd-quick-lookup-btn {
-        width: 100%;
-      }
-    }
-  `;
-  document.head.appendChild(styleEl);
-}
-
-function mountCollapsibleLiveBoardAndQuickLookup() {
-  injectCompactCitizenStyles();
-
-  const liveBoardEl = document.getElementById("live-board-container");
-  if (liveBoardEl && liveBoardEl.parentElement && !document.getElementById("live-board-toggle-panel")) {
-    const totalServices = Object.keys(QUEUE_TYPES).length;
-    const togglePanel = document.createElement("div");
-    togglePanel.id = "live-board-toggle-panel";
-    togglePanel.className = "dsd-live-toggle-panel";
-    togglePanel.innerHTML = `
-      <div class="dsd-live-toggle-bar" id="btn-live-board-bar" role="button" tabindex="0" aria-expanded="false">
-        <div class="dsd-live-toggle-left">
-          <span class="dsd-live-dot" aria-hidden="true"></span>
-          <div>
-            <div class="dsd-live-toggle-title">สถานะคิวสด (${totalServices} บริการ)</div>
-            <div class="dsd-live-toggle-sub" id="live-board-toggle-sub">แตะเพื่อกางดูรายละเอียดและโควตาทั้ง ${totalServices} กล่อง</div>
-          </div>
-        </div>
-        <button type="button" class="dsd-live-toggle-btn" id="btn-toggle-live-board" aria-expanded="false">
-          <span id="live-board-toggle-label">กางดูทั้งหมด</span>
-          <span class="dsd-live-chevron" id="live-board-toggle-chevron" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-          </span>
-        </button>
-      </div>
-      <div class="dsd-live-mini-strip" id="live-board-mini-strip" aria-label="สรุปคิวสดแบบย่อ"></div>
-    `;
-    liveBoardEl.parentElement.insertBefore(togglePanel, liveBoardEl);
-  }
-
-  const bookingCard = document.getElementById("booking-form-card");
-  if (bookingCard && bookingCard.parentElement && !document.getElementById("quick-lookup-card")) {
-    const quickLookupCard = document.createElement("section");
-    quickLookupCard.id = "quick-lookup-card";
-    quickLookupCard.className = "dsd-quick-lookup-card";
-    quickLookupCard.innerHTML = `
-      <div class="dsd-quick-lookup-head">
-        <span class="dsd-quick-lookup-icon" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        </span>
-        <div>
-          <div class="dsd-quick-lookup-title">ค้นหาบัตรคิวเดิมด้วยเบอร์โทร</div>
-          <div class="dsd-quick-lookup-desc">จองคิวไว้แล้วหรือปิดหน้าจอไป? กรอกเบอร์มือถือ 10 หลักเพื่อเปิดบัตรคิวทันที</div>
-        </div>
-      </div>
-      <form id="quick-lookup-form" class="dsd-quick-lookup-form" novalidate>
-        <input
-          type="tel"
-          id="quick-lookup-phone-input"
-          class="dsd-quick-lookup-input tabular-nums"
-          inputmode="numeric"
-          maxlength="10"
-          autocomplete="tel"
-          placeholder="กรอกเบอร์มือถือ 10 หลัก (เช่น 0812345678)"
-        />
-        <button type="submit" id="btn-quick-lookup-submit" class="btn btn-primary dsd-quick-lookup-btn">
-          ค้นหาคิว
-        </button>
-      </form>
-    `;
-    bookingCard.parentElement.insertBefore(quickLookupCard, bookingCard);
-  }
-
-  updateLiveBoardCollapseUI();
-}
-
-function updateLiveBoardCollapseUI() {
-  const liveBoardEl = document.getElementById("live-board-container");
-  const miniStripEl = document.getElementById("live-board-mini-strip");
-  const barEl = document.getElementById("btn-live-board-bar");
-  const btnEl = document.getElementById("btn-toggle-live-board");
-  const labelEl = document.getElementById("live-board-toggle-label");
-  const subEl = document.getElementById("live-board-toggle-sub");
-  const chevronEl = document.getElementById("live-board-toggle-chevron");
-
-  const isOpen = citizenState.isLiveBoardExpanded;
-  const totalServices = Object.keys(QUEUE_TYPES).length;
-
-  if (liveBoardEl) {
-    liveBoardEl.classList.toggle("dsd-board-collapsed", !isOpen);
-  }
-  if (miniStripEl) {
-    miniStripEl.classList.toggle("hidden", isOpen);
-  }
-  if (barEl) {
-    barEl.setAttribute("aria-expanded", String(isOpen));
-  }
-  if (btnEl) {
-    btnEl.setAttribute("aria-expanded", String(isOpen));
-  }
-  if (labelEl) {
-    labelEl.textContent = isOpen ? "ยุบกระดาน" : "กางดูทั้งหมด";
-  }
-  if (subEl) {
-    subEl.textContent = isOpen
-      ? `กำลังแสดงรายละเอียดครบทั้ง ${totalServices} บริการ`
-      : `แตะเพื่อกางดูรายละเอียดและโควตาทั้ง ${totalServices} กล่อง`;
-  }
-  if (chevronEl) {
-    chevronEl.classList.toggle("is-open", isOpen);
+  const countBadge = document.getElementById("nav-ticket-count-badge");
+  if (countBadge) {
+    const count = citizenState.myTickets.length;
+    countBadge.textContent = String(count);
+    countBadge.classList.toggle("hidden", count === 0);
   }
 }
 
-function toggleLiveBoardExpanded(forceState = null) {
-  citizenState.isLiveBoardExpanded =
-    typeof forceState === "boolean" ? forceState : !citizenState.isLiveBoardExpanded;
-  updateLiveBoardCollapseUI();
+function switchActiveView(viewName, shouldScroll = true) {
+  if (viewName !== "booking" && viewName !== "ticket") return;
+  citizenState.activeView = viewName;
+  renderNavigationTabs();
+  renderCitizenTicket();
+  if (shouldScroll) {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+}
+
+function setLiveBoardOpen(isOpen) {
+  citizenState.isLiveBoardOpen = Boolean(isOpen);
+  const panel = document.getElementById("live-board-panel");
+  const toggleBtn = document.getElementById("btn-toggle-live-board");
+  const labelEl = document.getElementById("live-board-btn-label");
+  const chevronEl = document.getElementById("live-board-chevron");
+
+  if (panel) panel.classList.toggle("hidden", !citizenState.isLiveBoardOpen);
+  if (toggleBtn) toggleBtn.setAttribute("aria-expanded", String(citizenState.isLiveBoardOpen));
+  if (labelEl) labelEl.textContent = citizenState.isLiveBoardOpen ? "ซ่อนสถานะคิวสด" : "ดูสถานะคิวสด";
+  if (chevronEl) chevronEl.classList.toggle("is-open", citizenState.isLiveBoardOpen);
 }
 
 /* ============================================================================
@@ -440,23 +145,15 @@ function getTicketInactiveReason(ticket, board) {
   const boardResetEpoch = getBoardResetEpochForType(board, ticket.queue_type);
   const ticketResetEpoch = Number(ticket.board_reset_epoch || 0);
 
-  if (ticketOrder > issuedCount) {
-    return "reset";
-  }
-
-  if (boardResetEpoch > 0 && boardResetEpoch > ticketResetEpoch) {
-    return "reset";
-  }
+  if (ticketOrder > issuedCount) return "reset";
+  if (boardResetEpoch > 0 && boardResetEpoch > ticketResetEpoch) return "reset";
 
   const isCompletedOnBoard = Boolean(
     board?.completed_orders?.[ticket.queue_type]?.[ticketOrder]
   );
   const metrics = calculateQueueWaitMetrics(ticket, board);
 
-  if (isCompletedOnBoard || metrics.stage === "completed") {
-    return "completed";
-  }
-
+  if (isCompletedOnBoard || metrics.stage === "completed") return "completed";
   return null;
 }
 
@@ -507,13 +204,14 @@ function pruneInactiveTicketsFromBoard(board) {
     citizenState.lastNotifiedSignature = "";
     resetRenderedTicketQrCache();
     if (remaining.length === 0) {
-      citizenState.isBookingAnother = false;
+      citizenState.activeView = "booking";
     }
   } else if (!citizenState.myTicket && remaining.length > 0) {
     citizenState.myTicket = remaining[0];
   }
 
   persistTicketsToStorage();
+  renderNavigationTabs();
 
   if (completedRemoved.length > 0) {
     const codes = completedRemoved.map((t) => t.queue_code).join(", ");
@@ -546,19 +244,26 @@ function closeAllModals() {
   stopRepeatingTurnAlert();
 }
 
+function openLookupModal() {
+  const inputEl = document.getElementById("lookup-phone-input");
+  if (inputEl) inputEl.value = "";
+  document.getElementById("lookup-modal")?.classList.remove("hidden");
+  inputEl?.focus();
+}
+
 function updateCitizenAlertButtonUI() {
   const btn = document.getElementById("btn-enable-audio");
   if (!btn) return;
 
   const pushReady = isPushRegisteredForTicket(citizenState.myTicket, citizenState.todayKey);
   if (pushReady) {
-    btn.className = "btn btn-success";
+    btn.className = "btn btn-success btn-full";
     btn.innerHTML = `${SVG_ICONS.bellActive}<span>เปิดแจ้งเตือนล็อกหน้าจอ + เสียงแล้ว</span>`;
   } else if (isAudioUnlocked()) {
-    btn.className = "btn btn-success";
+    btn.className = "btn btn-success btn-full";
     btn.innerHTML = `${SVG_ICONS.bellActive}<span>เปิดเสียงและสั่นแล้ว (แตะเปิดแจ้งเตือนล็อกจอ)</span>`;
   } else {
-    btn.className = "btn btn-gold";
+    btn.className = "btn btn-gold btn-full";
     btn.innerHTML = `${SVG_ICONS.bell}<span>เปิดแจ้งเตือนเสียง สั่น และล็อกหน้าจอ</span>`;
   }
 }
@@ -627,127 +332,36 @@ async function syncBackgroundPushSubscription(showFeedbackToast = false, targetT
 }
 
 /* ============================================================================
- * SHARED PHONE LOOKUP FLOW (ใช้ร่วมกันทั้งกล่องค้นหาด่วนและหน้าต่างค้นหาเดิม)
- * ========================================================================== */
-
-async function executePhoneLookup(rawPhone, triggerBtn, { closeModalAfter = false, clearInputEl = null } = {}) {
-  unlockDeviceAlerts({
-    playTestTone: false,
-    onStateChange: updateCitizenAlertButtonUI
-  });
-
-  const phone = sanitizePhoneDigits(rawPhone);
-  if (!/^0\d{9}$/.test(phone)) {
-    return showToast("กรุณากรอกเบอร์โทร 10 หลักให้ถูกต้อง");
-  }
-
-  const originalBtnText = triggerBtn ? triggerBtn.textContent : "";
-  if (triggerBtn) {
-    triggerBtn.disabled = true;
-    triggerBtn.textContent = "กำลังค้นหา...";
-  }
-
-  try {
-    const foundList = await findTicketsByPhone(citizenState.todayKey, phone);
-    if (!foundList || foundList.length === 0) {
-      return showToast("ไม่พบข้อมูลการจองคิวของเบอร์นี้ในวันนี้");
-    }
-
-    const activeList = citizenState.hasLoadedBoard
-      ? foundList.filter(
-          (t) =>
-            !getTicketInactiveReason(stampTicketWithBoardEpoch(t), citizenState.publicBoard)
-        )
-      : foundList;
-
-    if (activeList.length === 0) {
-      if (closeModalAfter) closeAllModals();
-      return showToast("บัตรคิวของเบอร์นี้เสร็จสิ้นการรับบริการหรือถูกรีเซ็ตไปแล้ว");
-    }
-
-    upsertTicketsLocally(activeList, activeList[activeList.length - 1], { scrollToTicket: true });
-    if (clearInputEl) clearInputEl.value = "";
-    if (closeModalAfter) closeAllModals();
-
-    showToast(
-      activeList.length === 1
-        ? `กู้คืนบัตรคิว ${activeList[0].queue_code} สำเร็จ`
-        : `พบบัตรคิวของท่านทั้งหมด ${activeList.length} รายการ สามารถกดสลับดูด้านบนบัตรคิวได้`
-    );
-  } catch {
-    showToast("ไม่สามารถค้นหาคิวได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง");
-  } finally {
-    if (triggerBtn) {
-      triggerBtn.disabled = false;
-      triggerBtn.textContent = originalBtnText || "ค้นหาคิว";
-    }
-  }
-}
-
-/* ============================================================================
- * MULTI-TICKET CONTROLS (สร้างอัตโนมัติ ไม่ต้องแก้ index.html)
+ * MULTI-TICKET SWITCHER & AUTO-FOCUS WHEN CALLED
  * ========================================================================== */
 
 function renderMultiTicketControls() {
-  const ticketCard = document.getElementById("my-ticket-card");
-  if (ticketCard) {
-    let switcher = document.getElementById("my-tickets-switcher");
-    if (!switcher) {
-      switcher = document.createElement("div");
-      switcher.id = "my-tickets-switcher";
-      switcher.style.cssText =
-        "display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px dashed var(--slate-200);";
-      ticketCard.prepend(switcher);
-    }
+  const switcher = document.getElementById("my-tickets-switcher");
+  if (!switcher) return;
 
-    if (citizenState.myTickets.length > 1) {
-      switcher.classList.remove("hidden");
-      switcher.innerHTML = citizenState.myTickets
-        .map((t) => {
-          const typeCfg = QUEUE_TYPES[t.queue_type];
-          const isCurrent =
-            citizenState.myTicket &&
-            citizenState.myTicket.queue_type === t.queue_type &&
-            citizenState.myTicket.queue_code === t.queue_code;
-          return `
-            <button
-              type="button"
-              class="btn btn-sm ${isCurrent ? "btn-primary" : "btn-outline"}"
-              data-switch-queue-type="${escapeHtml(t.queue_type)}"
-            >
-              <span>${escapeHtml(t.queue_code)} • ${escapeHtml(typeCfg?.shortLabel || t.queue_type)}</span>
-            </button>
-          `;
-        })
-        .join("");
-    } else {
-      switcher.classList.add("hidden");
-      switcher.innerHTML = "";
-    }
-  }
-
-  const bookingCard = document.getElementById("booking-form-card");
-  if (bookingCard) {
-    let returnBar = document.getElementById("return-to-tickets-bar");
-    if (!returnBar) {
-      returnBar = document.createElement("div");
-      returnBar.id = "return-to-tickets-bar";
-      returnBar.style.cssText = "margin-bottom:14px;";
-      bookingCard.prepend(returnBar);
-    }
-
-    if (citizenState.isBookingAnother && citizenState.myTickets.length > 0) {
-      returnBar.classList.remove("hidden");
-      returnBar.innerHTML = `
-        <button type="button" id="btn-return-my-tickets" class="btn btn-outline btn-sm btn-full">
-          ${SVG_ICONS.arrowLeft}
-          <span>กลับไปดูบัตรคิวของฉัน (${citizenState.myTickets.length} คิว)</span>
-        </button>
-      `;
-    } else {
-      returnBar.classList.add("hidden");
-      returnBar.innerHTML = "";
-    }
+  if (citizenState.myTickets.length > 1) {
+    switcher.classList.remove("hidden");
+    switcher.innerHTML = citizenState.myTickets
+      .map((t) => {
+        const typeCfg = QUEUE_TYPES[t.queue_type];
+        const isCurrent =
+          citizenState.myTicket &&
+          citizenState.myTicket.queue_type === t.queue_type &&
+          citizenState.myTicket.queue_code === t.queue_code;
+        return `
+          <button
+            type="button"
+            class="btn btn-xs ${isCurrent ? "btn-primary" : "btn-outline"}"
+            data-switch-queue-type="${escapeHtml(t.queue_type)}"
+          >
+            <span>${escapeHtml(t.queue_code)} • ${escapeHtml(typeCfg?.shortLabel || t.queue_type)}</span>
+          </button>
+        `;
+      })
+      .join("");
+  } else {
+    switcher.classList.add("hidden");
+    switcher.innerHTML = "";
   }
 }
 
@@ -769,25 +383,26 @@ function focusAnyNewlyCalledTicket() {
 
     if (storedSignature !== signature) {
       citizenState.myTicket = ticket;
-      citizenState.isBookingAnother = false;
+      citizenState.activeView = "ticket";
       resetRenderedTicketQrCache();
       try {
         localStorage.setItem(`dsd_ticket_${citizenState.todayKey}`, JSON.stringify(ticket));
       } catch {}
+      renderNavigationTabs();
       break;
     }
   }
 }
 
 /* ============================================================================
- * RENDER FUNCTIONS (DATA-DRIVEN FROM QUEUE_TYPES)
+ * RENDER FUNCTIONS (ดึงข้อมูลทั้งหมดจาก QUEUE_TYPES ใน config.js)
  * ========================================================================== */
 
 function renderLiveBoard() {
   const board = citizenState.publicBoard;
   const container = document.getElementById("live-board-container");
-  const miniStrip = document.getElementById("live-board-mini-strip");
   const typesList = Object.values(QUEUE_TYPES);
+  let totalWaitingAll = 0;
 
   if (container) {
     container.innerHTML = typesList
@@ -799,25 +414,33 @@ function renderLiveBoard() {
         const isFull = quotaUsed >= type.maxDailyQuota;
         const avgMinutes = board.avg_wait_minutes?.[type.key] ?? type.defaultAvgMinutes;
         const waitingNow = Math.max(0, issuedCount - (board.serving?.[type.key] ?? 0));
+        totalWaitingAll += waitingNow;
         const estimatedNewWait = (waitingNow + 1) * avgMinutes;
 
         return `
           <div class="live-box ${type.isGoldTheme ? "gold-accent" : ""}">
-            <div class="live-box-top">
-              <div class="live-label">${escapeHtml(type.shortLabel)}</div>
-              <span class="live-now-tag">${servingCode === "-" ? "รอเรียกคิว" : "กำลังเรียก"}</span>
+            <div>
+              <div class="live-box-top">
+                <div class="live-label-wrap">
+                  <span class="live-label-icon" aria-hidden="true">${getServiceIconSvg(type.key)}</span>
+                  <div class="live-label" title="${escapeHtml(type.label)}">${escapeHtml(type.shortLabel)}</div>
+                </div>
+                <span class="live-now-tag ${servingCode === "-" ? "is-idle" : ""}">${servingCode === "-" ? "รอเรียก" : "กำลังเรียก"}</span>
+              </div>
+              <div class="live-code tabular-nums">${escapeHtml(servingCode)}</div>
+              <div class="quota-progress-track">
+                <div class="quota-progress-fill ${isFull ? "is-full" : ""}" style="width: ${quotaPercent}%"></div>
+              </div>
             </div>
-            <div class="live-code tabular-nums">${escapeHtml(servingCode)}</div>
-            <div class="quota-progress-track">
-              <div class="quota-progress-fill ${isFull ? "is-full" : ""}" style="width: ${quotaPercent}%"></div>
-            </div>
-            <div class="live-meta-row tabular-nums">
-              <span>รอรับบริการ <strong>${waitingNow}</strong> คิว</span>
-              <span>โควตา <strong>${quotaUsed}/${type.maxDailyQuota}</strong></span>
-            </div>
-            <div class="wait-badge tabular-nums">
-              ${SVG_ICONS.clock}
-              <span>เฉลี่ย ${avgMinutes} นาที/คิว • จองตอนนี้รอ ~${estimatedNewWait} นาที</span>
+            <div>
+              <div class="live-meta-row tabular-nums">
+                <span>รอรับบริการ <strong>${waitingNow}</strong> คิว</span>
+                <span>${escapeHtml(type.quotaLabel || "โควตา")} <strong>${quotaUsed}/${type.maxDailyQuota}</strong></span>
+              </div>
+              <div class="wait-badge tabular-nums">
+                ${SVG_ICONS.clock}
+                <span>เฉลี่ย ${avgMinutes} นาที/คิว • จองตอนนี้รอ ~${estimatedNewWait} น.</span>
+              </div>
             </div>
           </div>
         `;
@@ -825,27 +448,12 @@ function renderLiveBoard() {
       .join("");
   }
 
-  if (miniStrip) {
-    miniStrip.innerHTML = typesList
-      .map((type) => {
-        const servingCode = board.serving_code?.[type.key] ?? "-";
-        const issuedCount = board.counters?.[type.key] ?? 0;
-        const waitingNow = Math.max(0, issuedCount - (board.serving?.[type.key] ?? 0));
-
-        return `
-          <button type="button" class="dsd-live-mini-chip ${type.isGoldTheme ? "is-gold" : ""}" data-expand-live-board="1">
-            <span class="dsd-mini-name">${escapeHtml(type.shortLabel)}</span>
-            <span class="dsd-mini-row">
-              <span class="dsd-mini-code tabular-nums">${escapeHtml(servingCode)}</span>
-              <span class="dsd-mini-wait tabular-nums">รอ ${waitingNow} คิว</span>
-            </span>
-          </button>
-        `;
-      })
-      .join("");
+  const totalWaitingBadge = document.getElementById("live-total-waiting-badge");
+  if (totalWaitingBadge) {
+    totalWaitingBadge.textContent = `รอ ${totalWaitingAll}`;
+    totalWaitingBadge.classList.toggle("has-waiting", totalWaitingAll > 0);
   }
 
-  updateLiveBoardCollapseUI();
   renderServiceSelector();
 }
 
@@ -857,18 +465,31 @@ function renderServiceSelector() {
 
   container.innerHTML = Object.values(QUEUE_TYPES)
     .map((type) => {
+      const issuedCount = board.counters?.[type.key] ?? 0;
+      const waitingNow = Math.max(0, issuedCount - (board.serving?.[type.key] ?? 0));
       const quotaUsed = board.counters?.[type.quotaKey] ?? 0;
       const isFull = quotaUsed >= type.maxDailyQuota;
       const isActive = citizenState.selectedBookingType === type.key;
 
       return `
-        <div class="service-option ${isActive ? "active" : ""} ${isFull ? "is-full" : ""}" data-queue-type="${escapeHtml(type.key)}">
-          <div class="service-name">${escapeHtml(type.shortLabel)}</div>
-          <div class="service-desc">${escapeHtml(type.description)}</div>
-          <div class="service-quota-row">
-            <span class="tabular-nums">${escapeHtml(type.quotaLabel || "โควตา")} ${quotaUsed}/${type.maxDailyQuota}</span>
-            <span class="status-chip ${isFull ? "chip-full" : "chip-open"}">${isFull ? "เต็มแล้ว" : "ว่าง"}</span>
+        <div class="service-option ${isActive ? "active" : ""} ${isFull ? "is-full" : ""} ${type.isGoldTheme ? "is-gold" : ""}" data-queue-type="${escapeHtml(type.key)}">
+          <div class="service-icon-box" aria-hidden="true">${getServiceIconSvg(type.key)}</div>
+          <div class="service-content">
+            <div class="service-name">${escapeHtml(type.label || type.shortLabel)}</div>
+            <div class="service-desc">${escapeHtml(type.description)}</div>
+            <div class="service-quota-row">
+              <div class="service-meta-left tabular-nums">
+                <span>${escapeHtml(type.quotaLabel || "โควตา")} ${quotaUsed}/${type.maxDailyQuota}</span>
+                <span class="service-wait-chip ${waitingNow > 0 ? "has-wait" : ""}">รอ ${waitingNow} คิว</span>
+              </div>
+              <span class="status-chip ${isFull ? "chip-full" : "chip-open"}">${isFull ? "เต็มแล้ว" : "ว่าง"}</span>
+            </div>
           </div>
+          ${isActive ? `
+            <span class="service-check-badge" aria-hidden="true">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+          ` : ""}
         </div>
       `;
     })
@@ -893,30 +514,30 @@ function updateSubmitButtonState() {
 }
 
 function renderCitizenTicket() {
-  const bookingCard = document.getElementById("booking-form-card");
+  const bookingSection = document.getElementById("booking-section");
   const ticketCard = document.getElementById("my-ticket-card");
-  const quickLookupCard = document.getElementById("quick-lookup-card");
+  const emptyTicketCard = document.getElementById("no-ticket-empty-state");
 
-  const shouldShowBookingForm =
-    citizenState.isBookingAnother ||
-    !citizenState.myTicket ||
-    !QUEUE_TYPES[citizenState.myTicket.queue_type];
+  const hasValidTicket = Boolean(
+    citizenState.myTicket && QUEUE_TYPES[citizenState.myTicket.queue_type]
+  );
 
-  if (quickLookupCard) {
-    quickLookupCard.classList.toggle("hidden", !shouldShowBookingForm);
-  }
+  const showBooking = citizenState.activeView === "booking";
+  const showTicket = citizenState.activeView === "ticket" && hasValidTicket;
+  const showEmpty = citizenState.activeView === "ticket" && !hasValidTicket;
 
-  if (shouldShowBookingForm) {
-    bookingCard.classList.remove("hidden");
-    ticketCard.classList.add("hidden");
-    ticketCard.classList.remove("ticket-alert-pulse");
+  bookingSection?.classList.toggle("hidden", !showBooking);
+  ticketCard?.classList.toggle("hidden", !showTicket);
+  emptyTicketCard?.classList.toggle("hidden", !showEmpty);
+
+  renderNavigationTabs();
+
+  if (!hasValidTicket) {
+    ticketCard?.classList.remove("ticket-alert-pulse");
     stopRepeatingTurnAlert();
-    renderMultiTicketControls();
     return;
   }
 
-  bookingCard.classList.add("hidden");
-  ticketCard.classList.remove("hidden");
   renderMultiTicketControls();
 
   const ticket = citizenState.myTicket;
@@ -943,8 +564,12 @@ function renderCitizenTicket() {
 }
 
 function updateTicketProgressSteps(stage) {
+  const stepBooked = document.getElementById("step-booked");
   const stepNear = document.getElementById("step-near");
   const stepServing = document.getElementById("step-serving");
+  if (!stepBooked || !stepNear || !stepServing) return;
+
+  stepBooked.className = "progress-step done";
   stepNear.className = "progress-step";
   stepServing.className = "progress-step";
 
@@ -962,20 +587,28 @@ function updateTicketProgressSteps(stage) {
 function updateTicketWaitBox(metrics, ticket, counterName) {
   const queueCode = ticket.queue_code;
   const ticketCard = document.getElementById("my-ticket-card");
+  const statusPill = document.getElementById("ticket-status-pill");
   const waitBox = document.getElementById("ticket-wait-box");
   const headlineEl = document.getElementById("ticket-status-headline");
+  const waitTimePill = document.getElementById("ticket-wait-time-pill");
   const detailEl = document.getElementById("ticket-wait-detail");
   const rateBadgeEl = document.getElementById("ticket-rate-badge");
 
   waitBox.className = "wait-status-box";
+  if (statusPill) statusPill.className = "ticket-status-pill";
   ticketCard.classList.toggle("ticket-alert-pulse", metrics.stage === "serving");
-  rateBadgeEl.textContent = `เจ้าหน้าที่กำหนดเวลารอเฉลี่ย ~${metrics.avgMinutes} นาที / คิว`;
+  rateBadgeEl.textContent = `~${metrics.avgMinutes} นาที / คิว`;
 
   const lastCallAt = Number(citizenState.publicBoard.last_call_at?.[ticket.queue_type] || 0);
 
   const stageRenderer = {
     serving: () => {
       waitBox.classList.add("is-serving");
+      if (statusPill) {
+        statusPill.classList.add("is-serving");
+        statusPill.textContent = "ถึงคิวแล้ว";
+      }
+      if (waitTimePill) waitTimePill.textContent = "เชิญรับบริการ";
       headlineEl.textContent = "ถึงคิวของท่านแล้ว เชิญเข้ารับบริการ";
       detailEl.textContent = `กรุณาแสดงหน้าจอนี้ที่ ${counterName}`;
       triggerCitizenAlertOnce({
@@ -988,6 +621,8 @@ function updateTicketWaitBox(metrics, ticket, counterName) {
     },
     near: () => {
       waitBox.classList.add("is-near");
+      if (statusPill) statusPill.textContent = "ใกล้ถึงคิว";
+      if (waitTimePill) waitTimePill.textContent = `~${metrics.waitMinutes} นาที`;
       headlineEl.textContent = "ใกล้ถึงเวลาของท่านแล้ว กรุณาเตรียมตัว";
       const aheadText =
         metrics.peopleAhead === 0 ? "ท่านเป็นคิวถัดไป" : `มีผู้รออยู่ก่อนหน้า ${metrics.peopleAhead} คิว`;
@@ -1003,17 +638,33 @@ function updateTicketWaitBox(metrics, ticket, counterName) {
     completed: () => {
       stopRepeatingTurnAlert();
       waitBox.classList.add("is-completed");
+      if (statusPill) {
+        statusPill.classList.add("is-completed");
+        statusPill.textContent = "เสร็จสิ้น";
+      }
+      if (waitTimePill) waitTimePill.textContent = "เสร็จสิ้น";
       headlineEl.textContent = "เสร็จสิ้นการรับบริการเรียบร้อยแล้ว";
       detailEl.textContent = "ขอบคุณที่ใช้บริการสำนักงานพัฒนาฝีมือแรงงานลำพูน";
     },
     passed: () => {
       stopRepeatingTurnAlert();
+      waitBox.classList.add("is-passed");
+      if (statusPill) {
+        statusPill.classList.add("is-passed");
+        statusPill.textContent = "เลยลำดับคิว";
+      }
+      if (waitTimePill) waitTimePill.textContent = "เลยคิวแล้ว";
       headlineEl.textContent = "เลยลำดับคิวของท่านแล้ว";
       detailEl.textContent = "หากยังไม่ได้รับบริการ กรุณาติดต่อเจ้าหน้าที่ประชาสัมพันธ์เพื่อตรวจสอบคิว";
     },
     waiting: () => {
       stopRepeatingTurnAlert();
-      headlineEl.textContent = "กำลังรอเรียกคิว";
+      if (statusPill) statusPill.textContent = "กำลังรอเรียก";
+      if (waitTimePill) waitTimePill.textContent = `~${metrics.waitMinutes} นาที`;
+      headlineEl.textContent =
+        metrics.peopleAhead === 0
+          ? "ท่านเป็นคิวถัดไป"
+          : `เหลืออีก ${metrics.peopleAhead} คิวก่อนถึงท่าน`;
       detailEl.textContent = `รออีก ${metrics.peopleAhead} คิวก่อนหน้า • คาดว่าจะถึงในอีก ~${metrics.waitMinutes} นาที (ประมาณ ${formatEstimatedClockTime(metrics.waitMinutes)})`;
     }
   };
@@ -1115,7 +766,6 @@ function upsertTicketsLocally(ticketsInput, activeTicket = null, { scrollToTicke
       ? byType.get(activeTicket.queue_type)
       : incomingList[incomingList.length - 1];
   citizenState.myTicket = chosenActive || citizenState.myTickets[0] || null;
-  citizenState.isBookingAnother = false;
   citizenState.lastNotifiedSignature = "";
 
   if (citizenState.myTicket) {
@@ -1128,14 +778,8 @@ function upsertTicketsLocally(ticketsInput, activeTicket = null, { scrollToTicke
 
   resetRenderedTicketQrCache();
   persistTicketsToStorage();
-  renderCitizenTicket();
-
-  if (scrollToTicket) {
-    document.getElementById("my-ticket-card")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start"
-    });
-  }
+  setLiveBoardOpen(false);
+  switchActiveView("ticket", scrollToTicket);
 
   if ("Notification" in window && Notification.permission === "granted") {
     syncBackgroundPushSubscription(false, incomingList);
@@ -1193,6 +837,7 @@ function restoreMyTicketFromStorage() {
 
   citizenState.myTickets = Array.from(byType.values());
   citizenState.myTicket = activeTicket || citizenState.myTickets[0] || null;
+  citizenState.activeView = citizenState.myTicket ? "ticket" : "booking";
   persistTicketsToStorage();
 }
 
@@ -1231,35 +876,29 @@ function bindCitizenEvents() {
     if (event.key === "Escape") closeAllModals();
   });
 
-  // ยุบ/กาง กระดานสถานะคิวสด
-  const liveBoardBar = document.getElementById("btn-live-board-bar");
-  liveBoardBar?.addEventListener("click", () => toggleLiveBoardExpanded());
-  liveBoardBar?.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      toggleLiveBoardExpanded();
-    }
+  // แท็บสลับ 2 หน้า (จองคิว / บัตรคิวของฉัน)
+  document.getElementById("citizen-nav-switcher")?.addEventListener("click", (event) => {
+    const navBtn = event.target.closest(".nav-pill-btn[data-nav-view]");
+    if (!navBtn) return;
+    switchActiveView(navBtn.dataset.navView, true);
   });
 
-  document.getElementById("live-board-mini-strip")?.addEventListener("click", (event) => {
-    if (event.target.closest("[data-expand-live-board]")) {
-      toggleLiveBoardExpanded(true);
-    }
+  // ปุ่มกาง/พับ กระดานสถานะคิวสด
+  document.getElementById("btn-toggle-live-board")?.addEventListener("click", () => {
+    setLiveBoardOpen(!citizenState.isLiveBoardOpen);
+  });
+  document.getElementById("btn-close-live-board")?.addEventListener("click", () => {
+    setLiveBoardOpen(false);
   });
 
-  // กล่องค้นหาบัตรคิวเดิมแบบด่วน (Inline)
-  document.getElementById("quick-lookup-form")?.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const inputEl = document.getElementById("quick-lookup-phone-input");
-    const submitBtn = document.getElementById("btn-quick-lookup-submit");
-    await executePhoneLookup(inputEl?.value || "", submitBtn, {
-      closeModalAfter: false,
-      clearInputEl: inputEl
-    });
+  // ปุ่มในหน้า Empty State ของแท็บ บัตรคิวของฉัน
+  document.getElementById("btn-empty-go-booking")?.addEventListener("click", () => {
+    switchActiveView("booking", true);
   });
+  document.getElementById("btn-empty-open-lookup")?.addEventListener("click", openLookupModal);
 
-  // สลับดูบัตรคิวเมื่อมีหลายคิว และปุ่มกลับไปดูบัตรคิวจากหน้าจองเพิ่ม
-  document.getElementById("my-ticket-card")?.addEventListener("click", (event) => {
+  // สลับดูบัตรคิวเมื่อมีหลายคิว
+  document.getElementById("my-tickets-switcher")?.addEventListener("click", (event) => {
     const switchBtn = event.target.closest("button[data-switch-queue-type]");
     if (!switchBtn) return;
     const targetType = switchBtn.dataset.switchQueueType;
@@ -1272,19 +911,13 @@ function bindCitizenEvents() {
     renderCitizenTicket();
   });
 
-  document.getElementById("booking-form-card")?.addEventListener("click", (event) => {
-    if (!event.target.closest("#btn-return-my-tickets")) return;
-    citizenState.isBookingAnother = false;
-    renderCitizenTicket();
-  });
-
-  ["input-phone", "lookup-phone-input", "quick-lookup-phone-input"].forEach((id) => {
+  ["input-phone", "lookup-phone-input"].forEach((id) => {
     document.getElementById(id)?.addEventListener("input", (event) => {
       event.target.value = sanitizePhoneDigits(event.target.value);
     });
   });
 
-  document.getElementById("btn-test-voice").addEventListener("click", () => {
+  document.getElementById("btn-test-voice")?.addEventListener("click", () => {
     unlockDeviceAlerts({
       playTestTone: true,
       speakMessage: "สวัสดีค่ะ ระบบแจ้งเตือนคิว สำนักงานพัฒนาฝีมือแรงงานลำพูน พร้อมให้บริการแล้วค่ะ",
@@ -1385,40 +1018,61 @@ function bindCitizenEvents() {
   });
   document.getElementById("btn-turn-alert-ack").addEventListener("click", closeAllModals);
 
+  // ปุ่มจองคิวเพิ่ม -> สลับไปแท็บจองคิวได้ทันที (บัตรคิวเดิมยังคงอยู่ครบ)
   document.getElementById("btn-book-another").addEventListener("click", () => {
-    openConfirmActionModal(
-      "จองคิวบริการประเภทอื่นเพิ่ม",
-      "ต้องการกลับไปหน้าลงทะเบียนเพื่อจองคิวประเภทอื่นเพิ่มหรือไม่? (บัตรคิวเดิมของท่านยังคงอยู่และสลับกลับมาดูได้ตลอดเวลา)",
-      "ไปหน้าจองคิวเพิ่ม",
-      false,
-      () => {
-        citizenState.isBookingAnother = true;
-        renderCitizenTicket();
-        document.getElementById("booking-form-card")?.scrollIntoView({
-          behavior: "smooth",
-          block: "start"
-        });
-      }
-    );
+    switchActiveView("booking", true);
+    showToast("เลือกบริการที่ต้องการจองเพิ่มได้เลย บัตรคิวเดิมยังอยู่ในแท็บ 'บัตรคิวของฉัน'");
   });
 
-  document.getElementById("btn-open-lookup")?.addEventListener("click", () => {
-    document.getElementById("lookup-phone-input").value = "";
-    document.getElementById("lookup-modal").classList.remove("hidden");
-    document.getElementById("lookup-phone-input").focus();
-  });
+  document.getElementById("btn-open-lookup")?.addEventListener("click", openLookupModal);
   document.getElementById("btn-close-lookup")?.addEventListener("click", closeAllModals);
 
   document.getElementById("btn-confirm-lookup")?.addEventListener("click", async () => {
-    const inputEl = document.getElementById("lookup-phone-input");
-    const btn = document.getElementById("btn-confirm-lookup");
-    await executePhoneLookup(inputEl?.value || "", btn, {
-      closeModalAfter: true,
-      clearInputEl: inputEl
+    unlockDeviceAlerts({
+      playTestTone: false,
+      onStateChange: updateCitizenAlertButtonUI
     });
+    const inputEl = document.getElementById("lookup-phone-input");
+    const phone = sanitizePhoneDigits(inputEl?.value || "");
+    if (!/^0\d{9}$/.test(phone)) return showToast("กรุณากรอกเบอร์โทร 10 หลักให้ถูกต้อง");
+
+    const btn = document.getElementById("btn-confirm-lookup");
+    btn.disabled = true;
+    btn.textContent = "กำลังค้นหา...";
+    try {
+      const foundList = await findTicketsByPhone(citizenState.todayKey, phone);
+      if (!foundList || foundList.length === 0) {
+        return showToast("ไม่พบข้อมูลการจองคิวของเบอร์นี้ในวันนี้");
+      }
+
+      const activeList = citizenState.hasLoadedBoard
+        ? foundList.filter(
+            (t) =>
+              !getTicketInactiveReason(stampTicketWithBoardEpoch(t), citizenState.publicBoard)
+          )
+        : foundList;
+
+      if (activeList.length === 0) {
+        closeAllModals();
+        return showToast("บัตรคิวของเบอร์นี้เสร็จสิ้นการรับบริการหรือถูกรีเซ็ตไปแล้ว");
+      }
+
+      upsertTicketsLocally(activeList, activeList[activeList.length - 1], { scrollToTicket: true });
+      closeAllModals();
+      showToast(
+        activeList.length === 1
+          ? `กู้คืนบัตรคิว ${activeList[0].queue_code} สำเร็จ`
+          : `พบบัตรคิวของท่านทั้งหมด ${activeList.length} รายการ สามารถสลับดูด้านบนบัตรคิวได้`
+      );
+    } catch {
+      showToast("ไม่สามารถค้นหาคิวได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "ค้นหาคิว";
+    }
   });
 
-  document.getElementById("btn-confirm-modal-ok").addEventListener("click", async () => {
+  document.getElementById("btn-confirm-modal-ok")?.addEventListener("click", async () => {
     const callback = citizenState.pendingConfirmCallback;
     closeAllModals();
     if (typeof callback === "function") {
@@ -1429,12 +1083,17 @@ function bindCitizenEvents() {
       }
     }
   });
-  document.getElementById("btn-confirm-modal-cancel").addEventListener("click", closeAllModals);
+  document.getElementById("btn-confirm-modal-cancel")?.addEventListener("click", closeAllModals);
 }
 
 function updateHeaderDateTime() {
-  document.getElementById("header-date-label").textContent = formatThaiDateShort();
-  document.getElementById("header-live-clock").textContent = formatThaiClockNow(false);
+  const timeText = formatThaiClockNow(false);
+  const dateEl = document.getElementById("header-date-label");
+  const clockEl = document.getElementById("header-live-clock");
+  const mobileClockEl = document.getElementById("header-live-clock-mobile");
+  if (dateEl) dateEl.textContent = formatThaiDateShort();
+  if (clockEl) clockEl.textContent = timeText;
+  if (mobileClockEl) mobileClockEl.textContent = timeText;
 }
 
 function bootstrapCitizenApp() {
@@ -1456,7 +1115,6 @@ function bootstrapCitizenApp() {
   });
 
   updateHeaderDateTime();
-  mountCollapsibleLiveBoardAndQuickLookup();
   restoreMyTicketFromStorage();
   renderLiveBoard();
   renderCitizenTicket();
