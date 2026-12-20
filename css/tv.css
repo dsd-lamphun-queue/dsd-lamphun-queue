@@ -1,9 +1,9 @@
 /* ============================================================================
- * TV DISPLAY MODE STYLES (สำหรับหน้า tv.html)
+ * TV DISPLAY MODE STYLES - MODERN DSD DEEP BLUE & GOLD (สำหรับหน้า tv.html)
  * ========================================================================== */
 
 body.tv-mode {
-  background: linear-gradient(155deg, #1b0732 0%, #2d0d52 55%, #19062e 100%);
+  background: linear-gradient(155deg, #062542 0%, #0b3f6d 52%, #06203a 100%);
   color: var(--white);
   overflow-x: hidden;
 }
@@ -13,9 +13,9 @@ body.tv-mode {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 24px 32px;
-  gap: 24px;
-  max-width: 1680px;
+  padding: 22px 28px;
+  gap: 20px;
+  max-width: 1720px;
   width: 100%;
   margin: 0 auto;
 }
@@ -24,54 +24,54 @@ body.tv-mode {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 20px;
+  gap: 18px;
   flex-wrap: wrap;
-  padding-bottom: 18px;
-  border-bottom: 3px solid var(--dsd-gold-500);
+  padding-bottom: 16px;
+  border-bottom: 2px solid rgba(251, 191, 36, 0.85);
 }
-.tv-brand { display: flex; align-items: center; gap: 18px; }
+.tv-brand { display: flex; align-items: center; gap: 16px; }
 .tv-logo-wrap {
-  width: 74px;
-  height: 74px;
-  border-radius: 50%;
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
   background: var(--white);
-  border: 3px solid var(--dsd-gold-400);
-  padding: 5px;
+  border: 2px solid var(--dsd-gold-400);
+  padding: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
 }
-.tv-brand h1 { font-size: clamp(22px, 2.4vw, 34px); font-weight: 800; line-height: 1.2; }
-.tv-brand p { font-size: clamp(14px, 1.3vw, 19px); color: #f6e7b8; margin-top: 3px; }
+.tv-brand h1 { font-size: clamp(22px, 2.4vw, 32px); font-weight: 800; line-height: 1.2; color: var(--white); }
+.tv-brand p { font-size: clamp(13px, 1.25vw, 17px); color: var(--dsd-gold-200); margin-top: 3px; }
 
 .tv-controls {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 .tv-clock-box {
   text-align: right;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  padding: 10px 20px;
-  border-radius: 14px;
+  padding: 8px 18px;
+  border-radius: 16px;
 }
 .tv-clock-time {
   font-family: 'Prompt', sans-serif;
-  font-size: clamp(26px, 2.8vw, 40px);
+  font-size: clamp(24px, 2.6vw, 36px);
   font-weight: 800;
   color: var(--dsd-gold-400);
   line-height: 1.1;
 }
-.tv-clock-date { font-size: 14px; color: #e9dcf7; }
+.tv-clock-date { font-size: 13px; color: var(--dsd-100); }
 
-/* ปรับเป็น auto-fit เพื่อรองรับได้ทั้ง 3 ประเภทตอนนี้ และ 7 ประเภทใน Step 1.4 */
 .tv-board-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 24px;
+  gap: 20px;
   flex: 1;
   align-items: stretch;
 }
@@ -80,102 +80,101 @@ body.tv-mode {
 }
 
 .tv-card {
-  background: rgba(255, 255, 255, 0.97);
+  background: rgba(255, 255, 255, 0.96);
   color: var(--slate-900);
   border-radius: 24px;
-  border-top: 8px solid var(--dsd-purple-700);
-  padding: 28px 26px;
+  border-top: 8px solid var(--dsd-600);
+  padding: 24px 22px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   text-align: center;
-  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.34);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.32);
   transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 .tv-card.tv-gold { border-top-color: var(--dsd-gold-500); }
-.tv-card.tv-flash {
-  animation: tvCardFlash 1.2s ease-in-out 3;
-}
+.tv-card.tv-flash { animation: tvCardFlash 1.2s ease-in-out 3; }
+
 @keyframes tvCardFlash {
   0%, 100% {
     box-shadow: 0 20px 44px rgba(0, 0, 0, 0.34);
     transform: scale(1);
   }
   50% {
-    box-shadow: 0 0 0 8px rgba(234, 184, 58, 0.85), 0 24px 52px rgba(0, 0, 0, 0.45);
-    transform: scale(1.015);
+    box-shadow: 0 0 0 8px rgba(251, 191, 36, 0.85), 0 24px 52px rgba(0, 0, 0, 0.45);
+    transform: scale(1.02);
   }
 }
 
 .tv-card-title {
   font-family: 'Prompt', sans-serif;
-  font-size: clamp(20px, 1.9vw, 28px);
-  font-weight: 700;
-  color: var(--dsd-purple-900);
+  font-size: clamp(19px, 1.8vw, 26px);
+  font-weight: 800;
+  color: var(--dsd-900);
 }
 .tv-card-counter {
-  font-size: clamp(14px, 1.2vw, 18px);
+  font-size: clamp(13px, 1.15vw, 17px);
   color: var(--slate-500);
   font-weight: 600;
   margin-top: 4px;
 }
 
 .tv-code-stage {
-  margin: 18px 0;
-  padding: 24px 12px;
-  background: var(--dsd-purple-50);
-  border: 2px solid var(--slate-200);
+  margin: 16px 0;
+  padding: 20px 12px;
+  background: var(--dsd-50);
+  border: 2px solid var(--dsd-100);
   border-radius: 18px;
 }
 .tv-card.tv-gold .tv-code-stage {
-  background: var(--dsd-gold-100);
-  border-color: #f3d789;
+  background: var(--dsd-gold-50);
+  border-color: var(--dsd-gold-200);
 }
 .tv-code-caption {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--slate-500);
   margin-bottom: 4px;
 }
 .tv-code-huge {
   font-family: 'Prompt', sans-serif;
-  font-size: clamp(64px, 7.5vw, 124px);
+  font-size: clamp(60px, 7vw, 118px);
   font-weight: 800;
-  color: var(--dsd-purple-900);
+  color: var(--dsd-900);
   line-height: 1.04;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
 }
-.tv-card.tv-gold .tv-code-huge { color: #7c5200; }
+.tv-card.tv-gold .tv-code-huge { color: #92400e; }
 
 .tv-card-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: 10px;
   margin-top: 8px;
 }
 .tv-stat-pill {
   background: var(--slate-100);
   border-radius: 12px;
-  padding: 12px;
+  padding: 10px;
 }
-.tv-stat-label { font-size: 13px; color: var(--slate-500); font-weight: 700; }
+.tv-stat-label { font-size: 12px; color: var(--slate-500); font-weight: 700; }
 .tv-stat-num {
   font-family: 'Prompt', sans-serif;
-  font-size: clamp(20px, 1.8vw, 28px);
-  font-weight: 700;
-  color: var(--dsd-purple-900);
+  font-size: clamp(18px, 1.7vw, 26px);
+  font-weight: 800;
+  color: var(--dsd-900);
 }
 
 .tv-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 20px;
+  gap: 18px;
   flex-wrap: wrap;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 18px;
-  padding: 16px 24px;
+  border-radius: 22px;
+  padding: 16px 22px;
 }
 .tv-qr-box {
   display: flex;
@@ -183,53 +182,41 @@ body.tv-mode {
   gap: 14px;
   background: var(--white);
   color: var(--slate-900);
-  padding: 10px 16px;
-  border-radius: 14px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
 }
+
 /* ================= Compact 7-Queue Layout บนจอทีวี ================= */
 .tv-board-grid:has(.tv-card:nth-child(5)) {
   grid-template-columns: repeat(4, 1fr);
   gap: 16px;
 }
-
 .tv-board-grid:has(.tv-card:nth-child(5)) .tv-card {
   padding: 18px 16px;
-  border-radius: 18px;
+  border-radius: 20px;
 }
-
 .tv-board-grid:has(.tv-card:nth-child(5)) .tv-card-title {
   font-size: clamp(16px, 1.35vw, 22px);
 }
-
 .tv-board-grid:has(.tv-card:nth-child(5)) .tv-card-counter {
   font-size: clamp(12px, 0.95vw, 15px);
 }
-
 .tv-board-grid:has(.tv-card:nth-child(5)) .tv-code-stage {
   margin: 12px 0;
   padding: 14px 8px;
 }
-
 .tv-board-grid:has(.tv-card:nth-child(5)) .tv-code-huge {
-  font-size: clamp(46px, 4.6vw, 78px);
+  font-size: clamp(46px, 4.6vw, 76px);
 }
-
-.tv-board-grid:has(.tv-card:nth-child(5)) .tv-stat-pill {
-  padding: 8px;
-}
-
+.tv-board-grid:has(.tv-card:nth-child(5)) .tv-stat-pill { padding: 8px; }
 .tv-board-grid:has(.tv-card:nth-child(5)) .tv-stat-num {
-  font-size: clamp(16px, 1.35vw, 22px);
+  font-size: clamp(16px, 1.35vw, 21px);
 }
 
 @media (max-width: 1280px) {
-  .tv-board-grid:has(.tv-card:nth-child(5)) {
-    grid-template-columns: repeat(2, 1fr);
-  }
+  .tv-board-grid:has(.tv-card:nth-child(5)) { grid-template-columns: repeat(2, 1fr); }
 }
-
 @media (max-width: 720px) {
-  .tv-board-grid:has(.tv-card:nth-child(5)) {
-    grid-template-columns: 1fr;
-  }
+  .tv-board-grid:has(.tv-card:nth-child(5)) { grid-template-columns: 1fr; }
 }
