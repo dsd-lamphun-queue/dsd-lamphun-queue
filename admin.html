@@ -88,7 +88,7 @@
     <!-- แผงควบคุมหลักหลังล็อกอิน -->
     <section id="admin-dashboard" class="hidden">
 
-      <!-- แถบควบคุมหลัก: เมนู 3 หมวด + ปุ่มเครื่องมือด่วน (กดได้จากทุกหมวดไม่ต้องเลื่อน) -->
+      <!-- แถบควบคุมหลัก: ผู้ใช้ + เครื่องมือด่วน + สวิตช์เปิด-ปิดจองออนไลน์ + เมนู 3 หมวด -->
       <div class="admin-command-bar">
         <div class="admin-command-top">
           <div class="admin-user-summary">
@@ -118,6 +118,26 @@
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
               <span>ออกจากระบบ</span>
             </button>
+          </div>
+        </div>
+
+        <!-- แถบควบคุมการเปิด–ปิดรับจองคิวออนไลน์ (แสดงทุกแท็บเพื่อให้ตรวจสอบได้ทันที) -->
+        <div id="booking-gate-bar" class="booking-gate-bar is-loading" role="region" aria-label="ควบคุมการเปิดปิดรับจองคิวออนไลน์">
+          <div class="booking-gate-status">
+            <span id="booking-gate-dot" class="booking-gate-dot" aria-hidden="true"></span>
+            <div class="booking-gate-copy">
+              <div id="booking-gate-status-text" class="booking-gate-status-text">กำลังตรวจสอบสถานะการรับจองออนไลน์...</div>
+              <div id="booking-gate-updated-at" class="booking-gate-updated-at tabular-nums hidden"></div>
+            </div>
+          </div>
+
+          <div class="booking-gate-controls">
+            <div class="booking-gate-reason-wrap">
+              <label for="select-booking-close-reason" id="booking-gate-reason-label" class="booking-gate-reason-label">เหตุผลเมื่อปิด:</label>
+              <select id="select-booking-close-reason" class="booking-gate-select" disabled></select>
+            </div>
+            <button id="btn-update-close-reason" type="button" class="btn btn-outline btn-sm hidden">บันทึกข้อความ</button>
+            <button id="btn-toggle-booking-gate" type="button" class="btn btn-primary btn-sm" disabled>กำลังโหลด...</button>
           </div>
         </div>
 
@@ -324,7 +344,7 @@
           <div class="danger-zone-row">
             <div>
               <div class="danger-zone-heading">รีเซ็ตคิววันนี้ทั้งหมด (ทุกประเภทบริการ)</div>
-              <p class="danger-zone-desc">ล้างข้อมูลการจอง หมายเลขคิว การค้นหาด้วยเบอร์โทร และการแจ้งเตือนของวันนี้ทั้งหมดกลับเป็น 0</p>
+              <p class="danger-zone-desc">ล้างข้อมูลการจอง หมายเลขคิว การค้นหาด้วยเบอร์โทร การแจ้งเตือนของวันนี้ทั้งหมดกลับเป็น 0 และปรับเป็นปิดรับจองออนไลน์ชั่วคราว</p>
             </div>
             <button id="btn-reset-today" type="button" class="btn btn-danger btn-sm">รีเซ็ตคิววันนี้ทั้งหมด</button>
           </div>
