@@ -1,5 +1,5 @@
 /* ============================================================================
- * CITIZEN PAGE CONTROLLER (index.html) - MULTI-SERVICE TICKET & WEB PUSH
+ * CITIZEN PAGE CONTROLLER (index.html) - MULTI-SERVICE TICKET & AUTO-CLEAR
  * ========================================================================== */
 
 import {
@@ -48,13 +48,15 @@ import {
   isIosDevice,
   isRunningAsStandalonePwa,
   isPushRegisteredForTicket,
-  registerTicketForBackgroundPush
+  registerTicketForBackgroundPush,
+  unregisterTicketBackgroundPush
 } from "./push.js";
 
 const citizenState = {
   todayKey: getTodayDateKey(),
   selectedBookingType: DEFAULT_QUEUE_TYPE_KEY,
   publicBoard: createEmptyPublicBoard(),
+  hasLoadedBoard: false,
   myTicket: null,
   myTickets: [],
   isBookingAnother: false,
@@ -64,6 +66,109 @@ const citizenState = {
   lastTurnSpeechText: "",
   deferredInstallPrompt: null
 };
+
+/* ============================================================================
+ * TICKET LIFECYCLE HELPERS (ตรวจจับคิวที่เสร็จสิ้นหรือถูกรีเซ็ต)
+ * ========================================================================== */
+
+function getBoardResetEpochForType(board, queueType) {
+  return Math.max(
+    Number(board?.reset_at?.[queueType] || 0),
+    Number(board?.reset_all_at || 0)
+  );
+}
+
+function getTicketInactiveReason(ticket, board) {
+  if (!ticket || !QUEUE_TYPES[ticket.queue_type]) return "reset";
+
+  const issuedCount = Number(board?.counters?.[ticket.queue_type] ?? 0);
+  const ticketOrder = Number(ticket.order_number || 0);
+  const boardResetEpoch = getBoardResetEpochForType(board, ticket.queue_type);
+  const ticketResetEpoch = Number(ticket.board_reset_epoch || 0);
+
+  if (ticketOrder > issuedCount) {
+    return "reset";
+  }
+
+  if (boardResetEpoch > 0 && boardResetEpoch > ticketResetEpoch) {
+    return "reset";
+  }
+
+  const isCompletedOnBoard = Boolean(
+    board?.completed_orders?.[ticket.queue_type]?.[ticketOrder]
+  );
+  const metrics = calculateQueueWaitMetrics(ticket, board);
+
+  if (isCompletedOnBoard || metrics.stage === "completed") {
+    return "completed";
+  }
+
+  return null;
+}
+
+function pruneInactiveTicketsFromBoard(board) {
+  if (!citizenState.hasLoadedBoard || citizenState.myTickets.length === 0) return;
+
+  const remaining = [];
+  const completedRemoved = [];
+  const resetRemoved = [];
+
+  citizenState.myTickets.forEach((ticket) => {
+    const reason = getTicketInactiveReason(ticket, board);
+    if (reason === "completed") {
+      completedRemoved.push(ticket);
+    } else if (reason === "reset") {
+      resetRemoved.push(ticket);
+    } else {
+      remaining.push(ticket);
+    }
+  });
+
+  const allRemoved = [...completedRemoved, ...resetRemoved];
+  if (allRemoved.length === 0) return;
+
+  allRemoved.forEach((removed) => {
+    unregisterTicketBackgroundPush(removed, citizenState.todayKey).catch(() => {});
+    try {
+      sessionStorage.removeItem(
+        `dsd_last_alert_${citizenState.todayKey}_${removed.queue_code}`
+      );
+    } catch {}
+  });
+
+  const activeWasRemoved =
+    citizenState.myTicket &&
+    allRemoved.some(
+      (r) =>
+        r.queue_type === citizenState.myTicket.queue_type &&
+        r.queue_code === citizenState.myTicket.queue_code
+    );
+
+  citizenState.myTickets = remaining;
+
+  if (activeWasRemoved) {
+    stopRepeatingTurnAlert();
+    document.getElementById("turn-alert-modal")?.classList.add("hidden");
+    citizenState.myTicket = remaining[0] || null;
+    citizenState.lastNotifiedSignature = "";
+    resetRenderedTicketQrCache();
+    if (remaining.length === 0) {
+      citizenState.isBookingAnother = false;
+    }
+  } else if (!citizenState.myTicket && remaining.length > 0) {
+    citizenState.myTicket = remaining[0];
+  }
+
+  persistTicketsToStorage();
+
+  if (completedRemoved.length > 0) {
+    const codes = completedRemoved.map((t) => t.queue_code).join(", ");
+    showToast(`คิว ${codes} เสร็จสิ้นการรับบริการเรียบร้อยแล้ว ขอบคุณที่ใช้บริการ`);
+  } else if (resetRemoved.length > 0) {
+    const codes = resetRemoved.map((t) => t.queue_code).join(", ");
+    showToast(`ระบบล้างคิวเดิม (${codes}) เรียบร้อยแล้ว สามารถลงทะเบียนรับคิวใหม่ได้`);
+  }
+}
 
 /* ============================================================================
  * MODAL & ALERT HELPERS
@@ -521,10 +626,15 @@ function triggerCitizenAlertOnce({ signature, level, queueCode, counterName, spe
 
 function persistTicketsToStorage() {
   try {
-    localStorage.setItem(
-      `dsd_tickets_${citizenState.todayKey}`,
-      JSON.stringify(citizenState.myTickets)
-    );
+    if (citizenState.myTickets.length > 0) {
+      localStorage.setItem(
+        `dsd_tickets_${citizenState.todayKey}`,
+        JSON.stringify(citizenState.myTickets)
+      );
+    } else {
+      localStorage.removeItem(`dsd_tickets_${citizenState.todayKey}`);
+    }
+
     if (citizenState.myTicket) {
       localStorage.setItem(
         `dsd_ticket_${citizenState.todayKey}`,
@@ -536,10 +646,18 @@ function persistTicketsToStorage() {
   } catch {}
 }
 
+function stampTicketWithBoardEpoch(ticket) {
+  return {
+    ...ticket,
+    board_reset_epoch: getBoardResetEpochForType(citizenState.publicBoard, ticket.queue_type)
+  };
+}
+
 function upsertTicketsLocally(ticketsInput, activeTicket = null, { scrollToTicket = false } = {}) {
-  const incomingList = (Array.isArray(ticketsInput) ? ticketsInput : [ticketsInput]).filter(
-    (t) => t && QUEUE_TYPES[t.queue_type]
-  );
+  const incomingList = (Array.isArray(ticketsInput) ? ticketsInput : [ticketsInput])
+    .filter((t) => t && QUEUE_TYPES[t.queue_type])
+    .map((t) => stampTicketWithBoardEpoch(t));
+
   if (incomingList.length === 0) return;
 
   const byType = new Map();
@@ -551,18 +669,21 @@ function upsertTicketsLocally(ticketsInput, activeTicket = null, { scrollToTicke
   });
 
   citizenState.myTickets = Array.from(byType.values());
-  citizenState.myTicket =
+  const chosenActive =
     activeTicket && QUEUE_TYPES[activeTicket.queue_type]
-      ? activeTicket
+      ? byType.get(activeTicket.queue_type)
       : incomingList[incomingList.length - 1];
+  citizenState.myTicket = chosenActive || citizenState.myTickets[0] || null;
   citizenState.isBookingAnother = false;
   citizenState.lastNotifiedSignature = "";
 
-  try {
-    sessionStorage.removeItem(
-      `dsd_last_alert_${citizenState.todayKey}_${citizenState.myTicket.queue_code}`
-    );
-  } catch {}
+  if (citizenState.myTicket) {
+    try {
+      sessionStorage.removeItem(
+        `dsd_last_alert_${citizenState.todayKey}_${citizenState.myTicket.queue_code}`
+      );
+    } catch {}
+  }
 
   resetRenderedTicketQrCache();
   persistTicketsToStorage();
@@ -743,9 +864,20 @@ function bindCitizenEvents() {
       showToast(`ลงทะเบียนสำเร็จ ท่านได้รับหมายเลขคิว ${booking.queue_code}`);
     } catch (error) {
       if (error?.code === "ALREADY_BOOKED" && error.existingTicket) {
-        upsertTicketsLocally(error.existingTicket, error.existingTicket, { scrollToTicket: true });
-        event.target.reset();
-        showToast(error.message);
+        const inactiveReason = citizenState.hasLoadedBoard
+          ? getTicketInactiveReason(
+              stampTicketWithBoardEpoch(error.existingTicket),
+              citizenState.publicBoard
+            )
+          : null;
+
+        if (inactiveReason === "completed") {
+          showToast(`คิว ${error.existingTicket.queue_code} ของท่านเสร็จสิ้นการรับบริการแล้วในวันนี้`);
+        } else {
+          upsertTicketsLocally(error.existingTicket, error.existingTicket, { scrollToTicket: true });
+          event.target.reset();
+          showToast(error.message);
+        }
       } else {
         showToast(error.message || "ไม่สามารถลงทะเบียนรับคิวได้ กรุณาลองใหม่อีกครั้ง");
       }
@@ -825,12 +957,25 @@ function bindCitizenEvents() {
       if (!foundList || foundList.length === 0) {
         return showToast("ไม่พบข้อมูลการจองคิวของเบอร์นี้ในวันนี้");
       }
-      upsertTicketsLocally(foundList, foundList[foundList.length - 1], { scrollToTicket: true });
+
+      const activeList = citizenState.hasLoadedBoard
+        ? foundList.filter(
+            (t) =>
+              !getTicketInactiveReason(stampTicketWithBoardEpoch(t), citizenState.publicBoard)
+          )
+        : foundList;
+
+      if (activeList.length === 0) {
+        closeAllModals();
+        return showToast("บัตรคิวของเบอร์นี้เสร็จสิ้นการรับบริการหรือถูกรีเซ็ตไปแล้ว");
+      }
+
+      upsertTicketsLocally(activeList, activeList[activeList.length - 1], { scrollToTicket: true });
       closeAllModals();
       showToast(
-        foundList.length === 1
-          ? `กู้คืนบัตรคิว ${foundList[0].queue_code} สำเร็จ`
-          : `พบบัตรคิวของท่านทั้งหมด ${foundList.length} รายการ สามารถกดสลับดูด้านบนบัตรคิวได้`
+        activeList.length === 1
+          ? `กู้คืนบัตรคิว ${activeList[0].queue_code} สำเร็จ`
+          : `พบบัตรคิวของท่านทั้งหมด ${activeList.length} รายการ สามารถกดสลับดูด้านบนบัตรคิวได้`
       );
     } catch {
       showToast("ไม่สามารถค้นหาคิวได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง");
@@ -889,6 +1034,8 @@ function bootstrapCitizenApp() {
 
   subscribePublicBoard(citizenState.todayKey, (board) => {
     citizenState.publicBoard = board;
+    citizenState.hasLoadedBoard = true;
+    pruneInactiveTicketsFromBoard(board);
     focusAnyNewlyCalledTicket();
     renderLiveBoard();
     renderCitizenTicket();
