@@ -186,3 +186,50 @@ body.tv-mode {
   padding: 10px 16px;
   border-radius: 14px;
 }
+/* ================= Compact 7-Queue Layout บนจอทีวี ================= */
+.tv-board-grid:has(.tv-card:nth-child(5)) {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.tv-board-grid:has(.tv-card:nth-child(5)) .tv-card {
+  padding: 18px 16px;
+  border-radius: 18px;
+}
+
+.tv-board-grid:has(.tv-card:nth-child(5)) .tv-card-title {
+  font-size: clamp(16px, 1.35vw, 22px);
+}
+
+.tv-board-grid:has(.tv-card:nth-child(5)) .tv-card-counter {
+  font-size: clamp(12px, 0.95vw, 15px);
+}
+
+.tv-board-grid:has(.tv-card:nth-child(5)) .tv-code-stage {
+  margin: 12px 0;
+  padding: 14px 8px;
+}
+
+.tv-board-grid:has(.tv-card:nth-child(5)) .tv-code-huge {
+  font-size: clamp(46px, 4.6vw, 78px);
+}
+
+.tv-board-grid:has(.tv-card:nth-child(5)) .tv-stat-pill {
+  padding: 8px;
+}
+
+.tv-board-grid:has(.tv-card:nth-child(5)) .tv-stat-num {
+  font-size: clamp(16px, 1.35vw, 22px);
+}
+
+@media (max-width: 1280px) {
+  .tv-board-grid:has(.tv-card:nth-child(5)) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .tv-board-grid:has(.tv-card:nth-child(5)) {
+    grid-template-columns: 1fr;
+  }
+}
