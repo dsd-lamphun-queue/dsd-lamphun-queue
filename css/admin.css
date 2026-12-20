@@ -1,5 +1,6 @@
 /* ============================================================================
- * ADMIN STYLES (หน้าล็อกอินเจ้าหน้าที่, แดชบอร์ด KPI, แท็บ, ตาราง, พิมพ์ป้าย QR)
+ * ADMIN STYLES - MODERN DSD BLUE & GOLD THEME
+ * (คงชื่อคลาสเดิมทั้งหมด ไม่ต้องแก้ไข admin.html หรือ js/admin.js)
  * ========================================================================== */
 
 .admin-login-shell {
@@ -11,27 +12,44 @@
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
+  gap: 14px;
   margin-bottom: 18px;
 }
 @media (max-width: 680px) {
   .kpi-grid { grid-template-columns: repeat(2, 1fr); }
 }
 .kpi-card {
-  background: var(--slate-100);
-  border: 1px solid var(--slate-200);
-  border-radius: var(--radius-md);
-  padding: 14px 16px;
+  background: var(--white);
+  border: 1px solid var(--slate-100);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
 }
-.kpi-label { font-size: 12.5px; font-weight: 700; color: var(--slate-500); }
+.kpi-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--slate-500);
+}
 .kpi-value {
   font-family: 'Prompt', sans-serif;
-  font-size: 26px;
-  font-weight: 700;
-  color: var(--dsd-purple-900);
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--dsd-900);
   margin-top: 2px;
+  line-height: 1.15;
 }
+.kpi-card.kpi-wait {
+  border-color: var(--dsd-gold-200);
+  background: linear-gradient(180deg, var(--white), var(--dsd-gold-50));
+}
+.kpi-card.kpi-wait .kpi-label { color: #b45309; }
 .kpi-card.kpi-wait .kpi-value { color: var(--amber-600); }
+
+.kpi-card.kpi-serve {
+  border-color: var(--emerald-100);
+  background: linear-gradient(180deg, var(--white), var(--emerald-50));
+}
+.kpi-card.kpi-serve .kpi-label { color: #047857; }
 .kpi-card.kpi-serve .kpi-value { color: var(--emerald-600); }
 
 /* ================= Tabs & Toolbar ================= */
@@ -39,38 +57,42 @@
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
-  background: var(--slate-100);
-  padding: 5px;
-  border-radius: 12px;
+  background: rgba(241, 245, 249, 0.95);
+  padding: 6px;
+  border-radius: 16px;
   border: 1px solid var(--slate-200);
   margin-bottom: 16px;
 }
 .tab-btn {
   padding: 8px 14px;
-  border-radius: 9px;
+  border-radius: 12px;
   border: none;
   background: transparent;
-  color: var(--slate-700);
-  font-family: inherit;
-  font-size: 14px;
+  color: var(--slate-600);
+  font-family: 'Prompt', sans-serif;
+  font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  transition: all 0.15s;
+  transition: all 0.16s ease;
+}
+.tab-btn:hover:not(.active) {
+  background: var(--white);
+  color: var(--dsd-800);
 }
 .tab-btn.active {
-  background: var(--dsd-purple-700);
+  background: var(--dsd-700);
   color: var(--white);
-  box-shadow: 0 2px 8px rgba(91, 33, 145, 0.22);
+  box-shadow: 0 3px 10px rgba(1, 88, 159, 0.25);
 }
 .tab-badge {
-  font-size: 11.5px;
+  font-size: 11px;
   padding: 1px 7px;
-  border-radius: 99px;
-  background: rgba(54, 16, 94, 0.1);
-  color: var(--dsd-purple-900);
+  border-radius: 999px;
+  background: var(--dsd-100);
+  color: var(--dsd-800);
 }
 .tab-btn.active .tab-badge {
   background: rgba(255, 255, 255, 0.22);
@@ -82,8 +104,8 @@
   gap: 10px;
   flex-wrap: wrap;
   align-items: center;
-  background: var(--dsd-purple-50);
-  border: 1px solid var(--slate-200);
+  background: var(--dsd-50);
+  border: 1px solid var(--dsd-100);
   border-radius: var(--radius-lg);
   padding: 14px;
   margin-bottom: 16px;
@@ -96,49 +118,55 @@
   margin-left: auto;
 }
 .search-input {
-  padding: 9px 13px;
-  border: 1.5px solid var(--slate-300);
-  border-radius: 9px;
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--slate-200);
+  border-radius: 12px;
   font-family: inherit;
-  font-size: 14px;
-  min-width: 200px;
+  font-size: 13.5px;
+  min-width: 220px;
   background: var(--white);
+  color: var(--slate-900);
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 .search-input:focus {
   outline: none;
-  border-color: var(--dsd-purple-700);
+  border-color: var(--dsd-500);
+  box-shadow: 0 0 0 3px rgba(12, 142, 230, 0.16);
 }
 
 /* ================= Tables ================= */
 .table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--slate-200);
+  border: 1px solid var(--slate-100);
   border-radius: var(--radius-lg);
+  background: var(--white);
 }
-table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 th, td {
-  padding: 12px 14px;
+  padding: 13px 16px;
   text-align: left;
-  border-bottom: 1px solid var(--slate-200);
+  border-bottom: 1px solid var(--slate-100);
   vertical-align: middle;
 }
 th {
-  background: var(--slate-100);
-  color: var(--dsd-purple-900);
+  background: var(--slate-50);
+  color: var(--slate-500);
   font-weight: 700;
-  font-size: 13.5px;
+  font-size: 12px;
+  letter-spacing: 0.03em;
   white-space: nowrap;
 }
 tbody tr:last-child td { border-bottom: none; }
-tbody tr:hover { background: var(--dsd-purple-50); }
-tr.row-serving { background: #f0fdf4; }
+tbody tr:hover { background: rgba(240, 247, 255, 0.55); }
+tr.row-serving { background: rgba(236, 253, 245, 0.65); }
 
 @media (max-width: 560px) {
   .toolbar-right { margin-left: 0; width: 100%; }
   .search-input { width: 100%; }
 }
 
-/* ================= Print Poster (ป้าย QR Code) ================= */
+/* ================= Print Poster (ป้าย QR Code A4) ================= */
 @media print {
   body { background: #ffffff !important; }
   .gov-header,
@@ -158,7 +186,7 @@ tr.row-serving { background: #f0fdf4; }
   #qr-modal .modal-card {
     max-width: 100% !important;
     box-shadow: none !important;
-    border: 3px solid #36105e !important;
+    border: 3px solid #0b3f6d !important;
     padding: 40px 32px !important;
     margin: 20px auto !important;
   }
