@@ -69,11 +69,12 @@ async function sendPushToEntries(db, messaging, entries, payloadData) {
     return { sent: 0, failed: 0 };
   }
 
-  // บังคับให้ค่าใน data เป็น string ทั้งหมดตามข้อกำหนดของ FCM HTTP v1
   const stringData = {};
   Object.entries(payloadData).forEach(([key, value]) => {
     stringData[key] = String(value ?? "");
   });
+
+  const uniqueTag = `dsd-queue-${stringData.queue_code || "alert"}-${stringData.level || "serving"}-${Date.now()}`;
 
   const response = await messaging.sendEachForMulticast({
     tokens: entries.map((e) => e.token),
@@ -82,11 +83,18 @@ async function sendPushToEntries(db, messaging, entries, payloadData) {
       headers: {
         Urgency: "high",
         TTL: "300"
+      },
+      notification: {
+        title: stringData.title || "แจ้งเตือนสถานะคิว DSD ลำพูน",
+        body: stringData.body || "กรุณาตรวจสอบลำดับคิวของท่าน",
+        icon: "/logo.png",
+        badge: "/logo.png",
+        tag: uniqueTag,
+        renotify: true
       }
     }
   });
 
-  // ลบ Token ที่หมดอายุหรือถูกยกเลิกสิทธิ์ออกจากฐานข้อมูลอัตโนมัติ
   const cleanupUpdates = {};
   response.responses.forEach((res, idx) => {
     if (!res.success && res.error && INVALID_TOKEN_ERROR_CODES.has(res.error.code)) {
