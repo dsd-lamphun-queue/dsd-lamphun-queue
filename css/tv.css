@@ -57,6 +57,53 @@ body.tv-mode {
 .tv-brand h1 { font-size: clamp(22px, 2.4vw, 32px); font-weight: 800; line-height: 1.2; color: var(--white); }
 .tv-brand p { font-size: clamp(13px, 1.25vw, 17px); color: var(--dsd-gold-200); margin-top: 3px; }
 
+/* ================= Online Booking Status Pill (TV Header) ================= */
+.tv-booking-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-family: 'Prompt', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.tv-booking-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex-shrink: 0;
+}
+.tv-booking-pill.is-open {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.65);
+  color: #d1fae5;
+}
+.tv-booking-pill.is-open .tv-booking-dot {
+  background: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.3);
+  animation: tvBookingPulse 1.8s ease-in-out infinite;
+}
+.tv-booking-pill.is-closed {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: rgba(251, 191, 36, 0.72);
+  color: #fef3c7;
+}
+.tv-booking-pill.is-closed .tv-booking-dot {
+  background: #fbbf24;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.28);
+}
+@keyframes tvBookingPulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.3); }
+  50% { box-shadow: 0 0 0 6px rgba(52, 211, 153, 0.08); }
+}
+
 .tv-controls {
   display: flex;
   align-items: center;
@@ -181,6 +228,7 @@ body.tv-mode {
   color: var(--dsd-900);
 }
 
+/* ================= TV Footer & Closed Notice Styling ================= */
 .tv-footer {
   display: flex;
   justify-content: space-between;
@@ -191,7 +239,35 @@ body.tv-mode {
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 22px;
   padding: 16px 22px;
+  transition: background 0.25s ease, border-color 0.25s ease;
 }
+.tv-footer.is-booking-closed {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.65);
+}
+.tv-footer-copy {
+  max-width: 860px;
+  flex: 1 1 420px;
+}
+.tv-footer-title {
+  font-size: clamp(16px, 1.45vw, 20px);
+  font-weight: 700;
+  color: var(--dsd-gold-400, #fbbf24);
+  line-height: 1.3;
+}
+.tv-footer.is-booking-closed .tv-footer-title {
+  color: #fde68a;
+}
+.tv-footer-desc {
+  font-size: clamp(13.5px, 1.15vw, 15.5px);
+  color: #dbeafe;
+  margin-top: 4px;
+  line-height: 1.45;
+}
+.tv-footer.is-booking-closed .tv-footer-desc {
+  color: #fef3c7;
+}
+
 .tv-qr-box {
   display: flex;
   align-items: center;
@@ -200,7 +276,40 @@ body.tv-mode {
   color: var(--slate-900);
   padding: 10px 14px;
   border-radius: 16px;
+  border: 2px solid transparent;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
+}
+.tv-qr-box.is-booking-closed {
+  border-color: var(--dsd-gold-400, #fbbf24);
+  background: #fffbeb;
+}
+.tv-qr-copy {
+  max-width: 220px;
+}
+.tv-qr-status-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-family: 'Prompt', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.tv-qr-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--dsd-900, #0b3f6d);
+  line-height: 1.25;
+}
+.tv-qr-subtitle {
+  font-size: 13px;
+  color: var(--slate-500);
+  margin-top: 2px;
+  line-height: 1.35;
 }
 
 /* ================= Compact 7-Queue Layout บนจอทีวี ================= */
