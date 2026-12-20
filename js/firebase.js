@@ -213,10 +213,9 @@ export async function resetQueueTypeForToday(todayKey, queueTypeKey) {
     throw new Error("ไม่พบประเภทบริการที่ต้องการรีเซ็ต");
   }
 
-  const [countersSnap, bookingsSnap, phoneSnap] = await Promise.all([
+  const [countersSnap, bookingsSnap] = await Promise.all([
     get(ref(database, `public_board/${todayKey}/counters`)),
-    get(ref(database, `private_bookings/${todayKey}`)),
-    get(ref(database, `phone_lookup/${todayKey}`))
+    get(ref(database, `private_bookings/${todayKey}`))
   ]);
 
   const updates = {
@@ -236,21 +235,32 @@ export async function resetQueueTypeForToday(todayKey, queueTypeKey) {
     updates[`public_board/${todayKey}/counters/${typeConfig.quotaKey}`] = remainingSharedCount;
   }
 
-  // ลบเฉพาะรายการจองของประเภทนี้
+  // ลบเฉพาะรายการจองของประเภทนี้ และลบ phone_lookup เฉพาะเบอร์ของประเภทนี้โดยไม่ต้องอ่านทั้งโหนด phone_lookup
   if (bookingsSnap.exists()) {
     const allBookings = bookingsSnap.val();
-    Object.entries(allBookings).forEach(([bookingId, item]) => {
-      if (item && item.queue_type === queueTypeKey) {
-        updates[`private_bookings/${todayKey}/${bookingId}`] = null;
+    const targetEntries = Object.entries(allBookings).filter(
+      ([, item]) => item && item.queue_type === queueTypeKey
+    );
+
+    const uniquePhones = new Set();
+    targetEntries.forEach(([bookingId, item]) => {
+      updates[`private_bookings/${todayKey}/${bookingId}`] = null;
+      const cleanPhone = sanitizePhoneDigits(item.phone);
+      if (cleanPhone && cleanPhone !== "0000000000") {
+        uniquePhones.add(cleanPhone);
       }
     });
-  }
 
-  // ลบเฉพาะข้อมูลค้นหาเบอร์โทรของประเภทนี้ เพื่อให้เบอร์เดิมจองใหม่ได้
-  if (phoneSnap.exists()) {
-    const allPhones = phoneSnap.val();
-    Object.entries(allPhones).forEach(([phoneHash, item]) => {
-      if (item && item.queue_type === queueTypeKey) {
+    const phoneChecks = await Promise.all(
+      Array.from(uniquePhones).map(async (phone) => {
+        const phoneHash = await hashPhoneNumberSha256(phone);
+        const snap = await get(ref(database, `phone_lookup/${todayKey}/${phoneHash}`));
+        return { phoneHash, data: snap.exists() ? snap.val() : null };
+      })
+    );
+
+    phoneChecks.forEach(({ phoneHash, data }) => {
+      if (data && data.queue_type === queueTypeKey) {
         updates[`phone_lookup/${todayKey}/${phoneHash}`] = null;
       }
     });
