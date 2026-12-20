@@ -1,5 +1,5 @@
 /* ============================================================================
- * E-TICKET QR CODE & SAVE IMAGE SERVICE
+ * E-TICKET QR CODE & SAVE IMAGE SERVICE (MODERN DSD BLUE & GOLD THEME)
  * ========================================================================== */
 
 import { QUEUE_TYPES } from "./config.js";
@@ -34,7 +34,7 @@ export function renderTicketQrCode(ticket, todayKey) {
     text: buildTicketTrackingUrl(ticket, todayKey),
     width: 136,
     height: 136,
-    colorDark: "#240a42",
+    colorDark: "#0b3f6d",
     colorLight: "#ffffff"
   });
 }
@@ -75,81 +75,131 @@ export async function saveTicketAsImage(ticket, todayKey) {
   canvas.height = height;
   const ctx = canvas.getContext("2d");
 
-  ctx.fillStyle = "#f4f1f8";
+  // พื้นหลังนอกบัตร (ตรงกับ --bg-page)
+  ctx.fillStyle = "#f4f7fb";
   ctx.fillRect(0, 0, width, height);
 
   const cardX = 50;
   const cardY = 48;
   const cardW = width - 100;
   const cardH = height - 96;
+  const cardRadius = 36;
+  const dividerY = cardY + 628;
+
+  // เงาใต้ตัวบัตร
+  ctx.save();
+  ctx.shadowColor = "rgba(11, 63, 109, 0.14)";
+  ctx.shadowBlur = 32;
+  ctx.shadowOffsetY = 12;
+  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, cardRadius);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.restore();
 
   ctx.save();
-  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, 32);
+  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, cardRadius);
   ctx.fillStyle = "#ffffff";
   ctx.fill();
   ctx.clip();
 
-  const grad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + 230);
-  grad.addColorStop(0, "#240a42");
-  grad.addColorStop(1, "#5b2191");
-  ctx.fillStyle = grad;
+  // แถบหัวบัตรไล่เฉดสีฟ้า DSD
+  const headerGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + 230);
+  headerGrad.addColorStop(0, "#064b83");
+  headerGrad.addColorStop(0.55, "#01589f");
+  headerGrad.addColorStop(1, "#006ec4");
+  ctx.fillStyle = headerGrad;
   ctx.fillRect(cardX, cardY, cardW, 230);
 
-  ctx.fillStyle = "#d4a017";
+  // แถบเส้นสีทองคาดใต้หัวบัตร
+  const goldGrad = ctx.createLinearGradient(cardX, cardY + 230, cardX + cardW, cardY + 230);
+  goldGrad.addColorStop(0, "#fbbf24");
+  goldGrad.addColorStop(1, "#f59e0b");
+  ctx.fillStyle = goldGrad;
   ctx.fillRect(cardX, cardY + 230, cardW, 8);
 
+  // โลโก้หน่วยงาน (ทรงสี่เหลี่ยมมุมโค้งขอบทองเข้ากับ Header ใหม่)
   const logoImg = await loadImageSafely("./logo.png");
   if (logoImg) {
+    const logoBoxSize = 96;
+    const logoBoxX = cardX + 46;
+    const logoBoxY = cardY + 67;
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(cardX + 94, cardY + 115, 50, 0, Math.PI * 2);
+    drawRoundedRectPath(ctx, logoBoxX, logoBoxY, logoBoxSize, logoBoxSize, 24);
     ctx.fillStyle = "#ffffff";
     ctx.fill();
     ctx.lineWidth = 4;
-    ctx.strokeStyle = "#eab83a";
+    ctx.strokeStyle = "#fbbf24";
     ctx.stroke();
     ctx.clip();
-    ctx.drawImage(logoImg, cardX + 52, cardY + 73, 84, 84);
+    ctx.drawImage(logoImg, logoBoxX + 8, logoBoxY + 8, logoBoxSize - 16, logoBoxSize - 16);
     ctx.restore();
   }
 
-  const textLeft = logoImg ? cardX + 166 : cardX + 56;
-  ctx.fillStyle = "#f6e7b8";
-  ctx.font = "600 22px 'Sarabun', sans-serif";
+  // ข้อความส่วนหัวบัตร
+  const textLeft = logoImg ? cardX + 166 : cardX + 52;
+  const headerTextMaxW = cardX + cardW - textLeft - 36;
+
+  ctx.fillStyle = "#fde68a";
+  ctx.font = "600 22px 'Prompt', 'Sarabun', sans-serif";
   ctx.textAlign = "left";
-  ctx.fillText("บัตรคิวอิเล็กทรอนิกส์ (E-TICKET)", textLeft, cardY + 86);
+  ctx.fillText("บัตรคิวอิเล็กทรอนิกส์ (E-TICKET)", textLeft, cardY + 86, headerTextMaxW);
 
   ctx.fillStyle = "#ffffff";
   ctx.font = "700 32px 'Prompt', sans-serif";
-  ctx.fillText("สำนักงานพัฒนาฝีมือแรงงานลำพูน", textLeft, cardY + 132);
+  ctx.fillText("สำนักงานพัฒนาฝีมือแรงงานลำพูน", textLeft, cardY + 132, headerTextMaxW);
 
-  ctx.fillStyle = "#e8ddf7";
-  ctx.font = "500 23px 'Sarabun', sans-serif";
-  ctx.fillText(`วันที่ ${formatThaiDateShort()} • ${typeConfig.shortLabel}`, textLeft, cardY + 174);
+  ctx.fillStyle = "#e0effe";
+  ctx.font = "500 22px 'Prompt', 'Sarabun', sans-serif";
+  ctx.fillText(
+    `วันที่ ${formatThaiDateShort()} • ${typeConfig.shortLabel}`,
+    textLeft,
+    cardY + 174,
+    headerTextMaxW
+  );
 
+  // ส่วนหมายเลขคิว
+  const bodyTextMaxW = cardW - 88;
   ctx.textAlign = "center";
-  ctx.fillStyle = "#6e637f";
-  ctx.font = "700 26px 'Sarabun', sans-serif";
-  ctx.fillText("หมายเลขคิวของท่าน", width / 2, cardY + 318);
 
-  ctx.fillStyle = "#36105e";
+  ctx.fillStyle = "#64748b";
+  ctx.font = "600 26px 'Prompt', 'Sarabun', sans-serif";
+  ctx.fillText("หมายเลขคิวของท่าน", width / 2, cardY + 314);
+
+  ctx.fillStyle = "#0b3f6d";
   ctx.font = "800 156px 'Prompt', sans-serif";
-  ctx.fillText(ticket.queue_code, width / 2, cardY + 468);
+  ctx.fillText(ticket.queue_code, width / 2, cardY + 462, bodyTextMaxW);
 
-  ctx.fillStyle = "#423752";
-  ctx.font = "700 28px 'Sarabun', sans-serif";
+  ctx.fillStyle = "#334155";
+  ctx.font = "600 27px 'Prompt', 'Sarabun', sans-serif";
   const holderLine = ticket.first_name
     ? `ผู้รับบริการ: คุณ ${ticket.first_name} ${ticket.last_name === "-" ? "" : ticket.last_name}`
     : typeConfig.label;
-  ctx.fillText(holderLine.trim(), width / 2, cardY + 530);
+  ctx.fillText(holderLine.trim(), width / 2, cardY + 522, bodyTextMaxW);
 
-  ctx.fillStyle = "#5b2191";
-  ctx.font = "600 24px 'Sarabun', sans-serif";
-  ctx.fillText(typeConfig.counterName, width / 2, cardY + 572);
+  // ป้ายชื่อช่องบริการพื้นฟ้าอ่อน
+  ctx.font = "600 23px 'Prompt', 'Sarabun', sans-serif";
+  const counterText = typeConfig.counterName || "";
+  if (counterText) {
+    const measuredW = ctx.measureText(counterText).width;
+    const pillW = Math.min(measuredW + 52, bodyTextMaxW);
+    const pillH = 46;
+    const pillX = (width - pillW) / 2;
+    const pillY = cardY + 548;
 
-  const dividerY = cardY + 628;
+    drawRoundedRectPath(ctx, pillX, pillY, pillW, pillH, 23);
+    ctx.fillStyle = "#f0f7ff";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#bae0fd";
+    ctx.stroke();
+
+    ctx.fillStyle = "#01589f";
+    ctx.fillText(counterText, width / 2, pillY + 31, pillW - 28);
+  }
+
+  // เส้นปรุรอยฉีกบัตร
   ctx.save();
-  ctx.strokeStyle = "#d8cee6";
+  ctx.strokeStyle = "#cbd5e1";
   ctx.lineWidth = 4;
   ctx.setLineDash([14, 12]);
   ctx.beginPath();
@@ -158,14 +208,24 @@ export async function saveTicketAsImage(ticket, todayKey) {
   ctx.stroke();
   ctx.restore();
 
+  // กล่อง QR Code
   const qrSize = 270;
-  const qrBoxX = (width - (qrSize + 44)) / 2;
+  const qrBoxSize = qrSize + 44;
+  const qrBoxX = (width - qrBoxSize) / 2;
   const qrBoxY = dividerY + 48;
-  drawRoundedRectPath(ctx, qrBoxX, qrBoxY, qrSize + 44, qrSize + 44, 22);
+
+  ctx.save();
+  ctx.shadowColor = "rgba(15, 23, 42, 0.06)";
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 6;
+  drawRoundedRectPath(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 24);
   ctx.fillStyle = "#ffffff";
   ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = "#e8e1f2";
+  ctx.restore();
+
+  drawRoundedRectPath(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 24);
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "#e2e8f0";
   ctx.stroke();
 
   const qrSourceCanvas = document.querySelector("#ticket-qr-holder canvas");
@@ -176,28 +236,41 @@ export async function saveTicketAsImage(ticket, todayKey) {
     ctx.drawImage(qrSourceImg, qrBoxX + 22, qrBoxY + 22, qrSize, qrSize);
   }
 
-  ctx.fillStyle = "#423752";
-  ctx.font = "700 24px 'Sarabun', sans-serif";
-  ctx.fillText("สแกน QR Code เพื่อเปิดติดตามสถานะคิวแบบเรียลไทม์", width / 2, qrBoxY + qrSize + 92);
+  // ข้อความท้ายบัตร
+  ctx.fillStyle = "#334155";
+  ctx.font = "600 23px 'Prompt', 'Sarabun', sans-serif";
+  ctx.fillText(
+    "สแกน QR Code เพื่อเปิดติดตามสถานะคิวแบบเรียลไทม์",
+    width / 2,
+    qrBoxY + qrSize + 92,
+    bodyTextMaxW
+  );
 
-  ctx.fillStyle = "#6e637f";
-  ctx.font = "500 21px 'Sarabun', sans-serif";
-  ctx.fillText("กรุณาแสดงบัตรคิวนี้ต่อเจ้าหน้าที่เมื่อถึงลำดับของท่าน", width / 2, qrBoxY + qrSize + 130);
+  ctx.fillStyle = "#64748b";
+  ctx.font = "500 20px 'Prompt', 'Sarabun', sans-serif";
+  ctx.fillText(
+    "กรุณาแสดงบัตรคิวนี้ต่อเจ้าหน้าที่เมื่อถึงลำดับของท่าน",
+    width / 2,
+    qrBoxY + qrSize + 130,
+    bodyTextMaxW
+  );
 
   ctx.restore();
 
-  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, 32);
+  // เส้นขอบบัตรด้านนอก
+  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, cardRadius);
   ctx.lineWidth = 3;
-  ctx.strokeStyle = "#5b2191";
+  ctx.strokeStyle = "#bae0fd";
   ctx.stroke();
 
+  // รอยเว้าครึ่งวงกลมซ้าย–ขวาตรงเส้นปรุ
   [cardX, cardX + cardW].forEach((cx) => {
     ctx.beginPath();
-    ctx.arc(cx, cardY + 628, 22, 0, Math.PI * 2);
-    ctx.fillStyle = "#f4f1f8";
+    ctx.arc(cx, dividerY, 22, 0, Math.PI * 2);
+    ctx.fillStyle = "#f4f7fb";
     ctx.fill();
     ctx.lineWidth = 3;
-    ctx.strokeStyle = "#5b2191";
+    ctx.strokeStyle = "#bae0fd";
     ctx.stroke();
   });
 
