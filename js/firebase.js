@@ -25,6 +25,7 @@ import {
 import { FIREBASE_CONFIG, QUEUE_TYPES } from "./config.js";
 import {
   createEmptyPublicBoard,
+  getBookingCloseMeta,
   formatQueueCode,
   sanitizePhoneDigits,
   hashPhoneNumberSha256
@@ -74,8 +75,25 @@ export async function verifyIsRegisteredAdmin(uid) {
 
 export function subscribePublicBoard(todayKey, onBoardUpdate) {
   return onValue(ref(database, `public_board/${todayKey}`), (snapshot) => {
-    const board = snapshot.exists() ? snapshot.val() : createEmptyPublicBoard();
+    const empty = createEmptyPublicBoard();
+    const raw = snapshot.exists() ? snapshot.val() : {};
+    const board = {
+      ...empty,
+      ...raw,
+      counters: { ...empty.counters, ...(raw.counters || {}) },
+      serving: { ...empty.serving, ...(raw.serving || {}) },
+      serving_code: { ...empty.serving_code, ...(raw.serving_code || {}) },
+      avg_wait_minutes: { ...empty.avg_wait_minutes, ...(raw.avg_wait_minutes || {}) }
+    };
     onBoardUpdate(board);
+  });
+}
+
+export async function setOnlineBookingStatus(todayKey, isOpen, closeReasonKey = "outside_hours") {
+  await update(ref(database, `public_board/${todayKey}`), {
+    booking_open: Boolean(isOpen),
+    booking_close_reason: closeReasonKey || "outside_hours",
+    booking_status_updated_at: Date.now()
   });
 }
 
@@ -145,6 +163,18 @@ export async function reserveQueueSlot(todayKey, queueTypeKey, citizenInfo, isWa
     : sanitizePhoneDigits(citizenInfo.phone);
 
   if (!isWalkIn) {
+    // ตรวจสอบสถานะเปิด–ปิดรับจองออนไลน์ล่าสุดจากฐานข้อมูล (กันหน้าเว็บที่เปิดค้างไว้)
+    const [openSnap, reasonSnap] = await Promise.all([
+      get(ref(database, `public_board/${todayKey}/booking_open`)),
+      get(ref(database, `public_board/${todayKey}/booking_close_reason`))
+    ]);
+    if (openSnap.val() !== true) {
+      const closeMeta = getBookingCloseMeta({ booking_close_reason: reasonSnap.val() });
+      const closedError = new Error(`${closeMeta.title} (${closeMeta.badge})`);
+      closedError.code = "BOOKING_CLOSED";
+      throw closedError;
+    }
+
     const existingTicket = await findTicketByPhoneAndType(todayKey, cleanPhone, queueTypeKey);
     if (existingTicket) {
       const duplicateError = new Error(
