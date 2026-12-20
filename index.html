@@ -85,16 +85,16 @@
     <!-- มุมมองฝั่งประชาชน -->
     <section id="citizen-view">
 
-      <!-- หน้าจองคิว (Hero + กระดานคิวสดแบบพับเก็บได้ + แบบฟอร์มจองคิว) -->
+      <!-- หน้าจองคิว (Hero + กระดานคิวสดแบบพับเก็บได้ + สถานะปิดระบบ/แบบฟอร์มจองคิว) -->
       <div id="booking-section">
 
         <!-- Hero Banner โทน DSD Blue พร้อมปุ่มดูสถานะคิวสด & ค้นหาคิวเดิม -->
         <section class="citizen-hero">
           <div class="hero-inner">
             <div class="hero-copy">
-              <div class="hero-badge">
+              <div id="hero-booking-status-badge" class="hero-badge">
                 <span class="live-dot"></span>
-                <span>เปิดลงทะเบียนคิวออนไลน์ • สำนักงานพัฒนาฝีมือแรงงานลำพูน</span>
+                <span id="hero-booking-status-text">กำลังตรวจสอบสถานะรับจอง • สำนักงานพัฒนาฝีมือแรงงานลำพูน</span>
               </div>
               <h2 class="hero-title">ลงทะเบียนรับบัตรคิวออนไลน์</h2>
               <p class="hero-subtitle">เลือกประเภทบริการที่ต้องการ และกรอกข้อมูลผู้รับบริการเพื่อรับบัตรคิวดิจิทัลพร้อมติดตามคิวเรียลไทม์</p>
@@ -143,6 +143,24 @@
           </div>
           <div id="live-board-container" class="live-board-grid"></div>
         </section>
+
+        <!-- กล่องแจ้งสถานะเมื่อปิดรับลงทะเบียนคิวออนไลน์ -->
+        <div id="booking-closed-banner" class="card booking-closed-card hidden" role="status" aria-live="polite">
+          <div class="booking-closed-icon" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
+          <span id="booking-closed-badge" class="booking-closed-badge">นอกวันและเวลาราชการ</span>
+          <h3 id="booking-closed-title" class="booking-closed-title">ขณะนี้ปิดระบบรับลงทะเบียนคิวออนไลน์</h3>
+          <p id="booking-closed-desc" class="booking-closed-desc">
+            สำนักงานเปิดรับลงทะเบียนบัตรคิวออนไลน์เฉพาะในวันและเวลาราชการ (วันจันทร์–วันศุกร์ เวลา 08.30–16.30 น. เว้นวันหยุดราชการ) ขออภัยในความไม่สะดวก
+          </p>
+          <div class="booking-closed-actions">
+            <button id="btn-closed-open-lookup" type="button" class="btn btn-outline">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <span>ค้นหาคิวเดิมด้วยเบอร์โทร</span>
+            </button>
+          </div>
+        </div>
 
         <!-- แบบฟอร์มลงทะเบียนรับบัตรคิว -->
         <div id="booking-form-card" class="card booking-card">
