@@ -1,5 +1,5 @@
 /* ============================================================================
- * CITIZEN PAGE CONTROLLER (index.html) - WITH WEB PUSH & PWA SUPPORT
+ * CITIZEN PAGE CONTROLLER (index.html) - MULTI-SERVICE TICKET & WEB PUSH
  * ========================================================================== */
 
 import {
@@ -25,7 +25,7 @@ import {
 import {
   subscribePublicBoard,
   reserveQueueSlot,
-  findTicketByPhone
+  findTicketsByPhone
 } from "./firebase.js";
 import {
   isAudioUnlocked,
@@ -48,8 +48,7 @@ import {
   isIosDevice,
   isRunningAsStandalonePwa,
   isPushRegisteredForTicket,
-  registerTicketForBackgroundPush,
-  unregisterTicketBackgroundPush
+  registerTicketForBackgroundPush
 } from "./push.js";
 
 const citizenState = {
@@ -57,6 +56,8 @@ const citizenState = {
   selectedBookingType: DEFAULT_QUEUE_TYPE_KEY,
   publicBoard: createEmptyPublicBoard(),
   myTicket: null,
+  myTickets: [],
+  isBookingAnother: false,
   isSubmittingBooking: false,
   pendingConfirmCallback: null,
   lastNotifiedSignature: "",
@@ -128,13 +129,24 @@ function updatePwaTipBannerUI() {
   banner.classList.add("hidden");
 }
 
-async function syncBackgroundPushSubscription(showFeedbackToast = false) {
-  if (!citizenState.myTicket) return;
+async function syncBackgroundPushSubscription(showFeedbackToast = false, targetTickets = null) {
+  const list =
+    Array.isArray(targetTickets) && targetTickets.length > 0
+      ? targetTickets
+      : citizenState.myTickets.length > 0
+        ? citizenState.myTickets
+        : citizenState.myTicket
+          ? [citizenState.myTicket]
+          : [];
 
-  const result = await registerTicketForBackgroundPush(
-    citizenState.myTicket,
-    citizenState.todayKey
-  );
+  if (list.length === 0) return;
+
+  let lastResult = { status: "skipped" };
+  for (const ticket of list) {
+    lastResult = await registerTicketForBackgroundPush(ticket, citizenState.todayKey);
+    if (lastResult.status !== "subscribed") break;
+  }
+
   updateCitizenAlertButtonUI();
   updatePwaTipBannerUI();
 
@@ -147,11 +159,106 @@ async function syncBackgroundPushSubscription(showFeedbackToast = false) {
     missing_vapid_key: "เปิดเสียงและสั่นแล้ว (ผู้ดูแลยังไม่ได้ตั้งค่า VAPID Key สำหรับแจ้งเตือนเบื้องหลัง)",
     unsupported: "เปิดเสียงและสั่นแล้ว (เบราว์เซอร์นี้ไม่รองรับแจ้งเตือนเบื้องหลัง)",
     no_token: "ไม่สามารถออก FCM Token ได้ กรุณาลองลบแอปหน้าจอโฮมแล้วเพิ่มใหม่",
-    error: `ลงทะเบียนแจ้งเตือนล็อกจอไม่สำเร็จ: ${result.message || "ไม่ทราบสาเหตุ"}`
+    error: `ลงทะเบียนแจ้งเตือนล็อกจอไม่สำเร็จ: ${lastResult.message || "ไม่ทราบสาเหตุ"}`
   };
 
-  if (feedbackMessages[result.status]) {
-    showToast(feedbackMessages[result.status]);
+  if (feedbackMessages[lastResult.status]) {
+    showToast(feedbackMessages[lastResult.status]);
+  }
+}
+
+/* ============================================================================
+ * MULTI-TICKET CONTROLS (สร้างอัตโนมัติ ไม่ต้องแก้ index.html)
+ * ========================================================================== */
+
+function renderMultiTicketControls() {
+  const ticketCard = document.getElementById("my-ticket-card");
+  if (ticketCard) {
+    let switcher = document.getElementById("my-tickets-switcher");
+    if (!switcher) {
+      switcher = document.createElement("div");
+      switcher.id = "my-tickets-switcher";
+      switcher.style.cssText =
+        "display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px dashed var(--slate-200);";
+      ticketCard.prepend(switcher);
+    }
+
+    if (citizenState.myTickets.length > 1) {
+      switcher.classList.remove("hidden");
+      switcher.innerHTML = citizenState.myTickets
+        .map((t) => {
+          const typeCfg = QUEUE_TYPES[t.queue_type];
+          const isCurrent =
+            citizenState.myTicket &&
+            citizenState.myTicket.queue_type === t.queue_type &&
+            citizenState.myTicket.queue_code === t.queue_code;
+          return `
+            <button
+              type="button"
+              class="btn btn-sm ${isCurrent ? "btn-primary" : "btn-outline"}"
+              data-switch-queue-type="${escapeHtml(t.queue_type)}"
+            >
+              <span>${escapeHtml(t.queue_code)} • ${escapeHtml(typeCfg?.shortLabel || t.queue_type)}</span>
+            </button>
+          `;
+        })
+        .join("");
+    } else {
+      switcher.classList.add("hidden");
+      switcher.innerHTML = "";
+    }
+  }
+
+  const bookingCard = document.getElementById("booking-form-card");
+  if (bookingCard) {
+    let returnBar = document.getElementById("return-to-tickets-bar");
+    if (!returnBar) {
+      returnBar = document.createElement("div");
+      returnBar.id = "return-to-tickets-bar";
+      returnBar.style.cssText = "margin-bottom:14px;";
+      bookingCard.prepend(returnBar);
+    }
+
+    if (citizenState.isBookingAnother && citizenState.myTickets.length > 0) {
+      returnBar.classList.remove("hidden");
+      returnBar.innerHTML = `
+        <button type="button" id="btn-return-my-tickets" class="btn btn-outline btn-sm btn-full">
+          ${SVG_ICONS.arrowLeft}
+          <span>กลับไปดูบัตรคิวของฉัน (${citizenState.myTickets.length} คิว)</span>
+        </button>
+      `;
+    } else {
+      returnBar.classList.add("hidden");
+      returnBar.innerHTML = "";
+    }
+  }
+}
+
+function focusAnyNewlyCalledTicket() {
+  if (citizenState.myTickets.length === 0) return;
+
+  for (const ticket of citizenState.myTickets) {
+    if (!QUEUE_TYPES[ticket.queue_type]) continue;
+    const metrics = calculateQueueWaitMetrics(ticket, citizenState.publicBoard);
+    if (metrics.stage !== "serving") continue;
+
+    const lastCallAt = Number(citizenState.publicBoard.last_call_at?.[ticket.queue_type] || 0);
+    const signature = `${ticket.queue_code}_serving_${lastCallAt}`;
+    const sessionKey = `dsd_last_alert_${citizenState.todayKey}_${ticket.queue_code}`;
+    let storedSignature = "";
+    try {
+      storedSignature = sessionStorage.getItem(sessionKey) || "";
+    } catch {}
+
+    if (storedSignature !== signature) {
+      citizenState.myTicket = ticket;
+      citizenState.isBookingAnother = false;
+      resetRenderedTicketQrCache();
+      try {
+        localStorage.setItem(`dsd_ticket_${citizenState.todayKey}`, JSON.stringify(ticket));
+      } catch {}
+      break;
+    }
   }
 }
 
@@ -248,16 +355,23 @@ function renderCitizenTicket() {
   const bookingCard = document.getElementById("booking-form-card");
   const ticketCard = document.getElementById("my-ticket-card");
 
-  if (!citizenState.myTicket || !QUEUE_TYPES[citizenState.myTicket.queue_type]) {
+  const shouldShowBookingForm =
+    citizenState.isBookingAnother ||
+    !citizenState.myTicket ||
+    !QUEUE_TYPES[citizenState.myTicket.queue_type];
+
+  if (shouldShowBookingForm) {
     bookingCard.classList.remove("hidden");
     ticketCard.classList.add("hidden");
     ticketCard.classList.remove("ticket-alert-pulse");
     stopRepeatingTurnAlert();
+    renderMultiTicketControls();
     return;
   }
 
   bookingCard.classList.add("hidden");
   ticketCard.classList.remove("hidden");
+  renderMultiTicketControls();
 
   const ticket = citizenState.myTicket;
   const typeConfig = QUEUE_TYPES[ticket.queue_type];
@@ -405,16 +519,53 @@ function triggerCitizenAlertOnce({ signature, level, queueCode, counterName, spe
  * LOCAL STORAGE & QR TICKET RESTORE
  * ========================================================================== */
 
-function saveMyTicketLocally(ticket, { scrollToTicket = false } = {}) {
-  citizenState.myTicket = ticket;
+function persistTicketsToStorage() {
+  try {
+    localStorage.setItem(
+      `dsd_tickets_${citizenState.todayKey}`,
+      JSON.stringify(citizenState.myTickets)
+    );
+    if (citizenState.myTicket) {
+      localStorage.setItem(
+        `dsd_ticket_${citizenState.todayKey}`,
+        JSON.stringify(citizenState.myTicket)
+      );
+    } else {
+      localStorage.removeItem(`dsd_ticket_${citizenState.todayKey}`);
+    }
+  } catch {}
+}
+
+function upsertTicketsLocally(ticketsInput, activeTicket = null, { scrollToTicket = false } = {}) {
+  const incomingList = (Array.isArray(ticketsInput) ? ticketsInput : [ticketsInput]).filter(
+    (t) => t && QUEUE_TYPES[t.queue_type]
+  );
+  if (incomingList.length === 0) return;
+
+  const byType = new Map();
+  citizenState.myTickets.forEach((t) => {
+    if (t && QUEUE_TYPES[t.queue_type]) byType.set(t.queue_type, t);
+  });
+  incomingList.forEach((t) => {
+    byType.set(t.queue_type, t);
+  });
+
+  citizenState.myTickets = Array.from(byType.values());
+  citizenState.myTicket =
+    activeTicket && QUEUE_TYPES[activeTicket.queue_type]
+      ? activeTicket
+      : incomingList[incomingList.length - 1];
+  citizenState.isBookingAnother = false;
   citizenState.lastNotifiedSignature = "";
+
   try {
-    sessionStorage.removeItem(`dsd_last_alert_${citizenState.todayKey}_${ticket.queue_code}`);
+    sessionStorage.removeItem(
+      `dsd_last_alert_${citizenState.todayKey}_${citizenState.myTicket.queue_code}`
+    );
   } catch {}
+
   resetRenderedTicketQrCache();
-  try {
-    localStorage.setItem(`dsd_ticket_${citizenState.todayKey}`, JSON.stringify(ticket));
-  } catch {}
+  persistTicketsToStorage();
   renderCitizenTicket();
 
   if (scrollToTicket) {
@@ -424,13 +575,38 @@ function saveMyTicketLocally(ticket, { scrollToTicket = false } = {}) {
     });
   }
 
-  // หากเคยอนุญาตแจ้งเตือนไว้แล้ว ให้ผูก Token กับคิวนี้ให้อัตโนมัติทันที
   if ("Notification" in window && Notification.permission === "granted") {
-    syncBackgroundPushSubscription(false);
+    syncBackgroundPushSubscription(false, incomingList);
   }
 }
 
 function restoreMyTicketFromStorage() {
+  const byType = new Map();
+
+  try {
+    const rawList = localStorage.getItem(`dsd_tickets_${citizenState.todayKey}`);
+    if (rawList) {
+      const parsedList = JSON.parse(rawList);
+      if (Array.isArray(parsedList)) {
+        parsedList.forEach((t) => {
+          if (t && QUEUE_TYPES[t.queue_type]) byType.set(t.queue_type, t);
+        });
+      }
+    }
+  } catch {}
+
+  let activeTicket = null;
+  try {
+    const rawSingle = localStorage.getItem(`dsd_ticket_${citizenState.todayKey}`);
+    if (rawSingle) {
+      const parsedSingle = JSON.parse(rawSingle);
+      if (parsedSingle && QUEUE_TYPES[parsedSingle.queue_type]) {
+        byType.set(parsedSingle.queue_type, parsedSingle);
+        activeTicket = parsedSingle;
+      }
+    }
+  } catch {}
+
   const params = new URLSearchParams(window.location.search);
   const qrCode = params.get("q");
   const qrType = params.get("t");
@@ -448,31 +624,14 @@ function restoreMyTicketFromStorage() {
         order_number: qrOrder,
         session_label: QUEUE_TYPES[qrType].sessionLabel
       };
-      citizenState.myTicket = restoredFromQr;
-      try {
-        localStorage.setItem(`dsd_ticket_${citizenState.todayKey}`, JSON.stringify(restoredFromQr));
-      } catch {}
-      return;
+      byType.set(restoredFromQr.queue_type, restoredFromQr);
+      activeTicket = restoredFromQr;
     }
   }
 
-  let raw = null;
-  try {
-    raw = localStorage.getItem(`dsd_ticket_${citizenState.todayKey}`);
-  } catch {}
-  if (!raw) return;
-  try {
-    const parsed = JSON.parse(raw);
-    if (parsed && QUEUE_TYPES[parsed.queue_type]) {
-      citizenState.myTicket = parsed;
-    } else {
-      localStorage.removeItem(`dsd_ticket_${citizenState.todayKey}`);
-    }
-  } catch {
-    try {
-      localStorage.removeItem(`dsd_ticket_${citizenState.todayKey}`);
-    } catch {}
-  }
+  citizenState.myTickets = Array.from(byType.values());
+  citizenState.myTicket = activeTicket || citizenState.myTickets[0] || null;
+  persistTicketsToStorage();
 }
 
 /* ============================================================================
@@ -508,6 +667,26 @@ function bindCitizenEvents() {
   });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeAllModals();
+  });
+
+  // สลับดูบัตรคิวเมื่อมีหลายคิว และปุ่มกลับไปดูบัตรคิวจากหน้าจองเพิ่ม
+  document.getElementById("my-ticket-card")?.addEventListener("click", (event) => {
+    const switchBtn = event.target.closest("button[data-switch-queue-type]");
+    if (!switchBtn) return;
+    const targetType = switchBtn.dataset.switchQueueType;
+    const found = citizenState.myTickets.find((t) => t.queue_type === targetType);
+    if (!found) return;
+    citizenState.myTicket = found;
+    citizenState.lastNotifiedSignature = "";
+    resetRenderedTicketQrCache();
+    persistTicketsToStorage();
+    renderCitizenTicket();
+  });
+
+  document.getElementById("booking-form-card")?.addEventListener("click", (event) => {
+    if (!event.target.closest("#btn-return-my-tickets")) return;
+    citizenState.isBookingAnother = false;
+    renderCitizenTicket();
   });
 
   ["input-phone", "lookup-phone-input"].forEach((id) => {
@@ -559,12 +738,12 @@ function bindCitizenEvents() {
         payload,
         false
       );
-      saveMyTicketLocally(booking, { scrollToTicket: true });
+      upsertTicketsLocally(booking, booking, { scrollToTicket: true });
       event.target.reset();
       showToast(`ลงทะเบียนสำเร็จ ท่านได้รับหมายเลขคิว ${booking.queue_code}`);
     } catch (error) {
       if (error?.code === "ALREADY_BOOKED" && error.existingTicket) {
-        saveMyTicketLocally(error.existingTicket, { scrollToTicket: true });
+        upsertTicketsLocally(error.existingTicket, error.existingTicket, { scrollToTicket: true });
         event.target.reset();
         showToast(error.message);
       } else {
@@ -608,19 +787,17 @@ function bindCitizenEvents() {
 
   document.getElementById("btn-book-another").addEventListener("click", () => {
     openConfirmActionModal(
-      "สลับกลับหน้าลงทะเบียนใหม่",
-      "ต้องการกลับไปหน้าจองคิวใหม่หรือไม่? (คิวเดิมของท่านยังคงอยู่และสามารถค้นหาได้ด้วยเบอร์โทรศัพท์)",
-      "กลับหน้าจองคิว",
+      "จองคิวบริการประเภทอื่นเพิ่ม",
+      "ต้องการกลับไปหน้าลงทะเบียนเพื่อจองคิวประเภทอื่นเพิ่มหรือไม่? (บัตรคิวเดิมของท่านยังคงอยู่และสลับกลับมาดูได้ตลอดเวลา)",
+      "ไปหน้าจองคิวเพิ่ม",
       false,
-      async () => {
-        await unregisterTicketBackgroundPush(citizenState.myTicket, citizenState.todayKey);
-        try {
-          localStorage.removeItem(`dsd_ticket_${citizenState.todayKey}`);
-        } catch {}
-        citizenState.myTicket = null;
-        resetRenderedTicketQrCache();
-        citizenState.lastNotifiedSignature = "";
+      () => {
+        citizenState.isBookingAnother = true;
         renderCitizenTicket();
+        document.getElementById("booking-form-card")?.scrollIntoView({
+          behavior: "smooth",
+          block: "start"
+        });
       }
     );
   });
@@ -644,11 +821,17 @@ function bindCitizenEvents() {
     btn.disabled = true;
     btn.textContent = "กำลังค้นหา...";
     try {
-      const found = await findTicketByPhone(citizenState.todayKey, phone);
-      if (!found) return showToast("ไม่พบข้อมูลการจองคิวของเบอร์นี้ในวันนี้");
-      saveMyTicketLocally(found, { scrollToTicket: true });
+      const foundList = await findTicketsByPhone(citizenState.todayKey, phone);
+      if (!foundList || foundList.length === 0) {
+        return showToast("ไม่พบข้อมูลการจองคิวของเบอร์นี้ในวันนี้");
+      }
+      upsertTicketsLocally(foundList, foundList[foundList.length - 1], { scrollToTicket: true });
       closeAllModals();
-      showToast(`กู้คืนบัตรคิว ${found.queue_code} สำเร็จ`);
+      showToast(
+        foundList.length === 1
+          ? `กู้คืนบัตรคิว ${foundList[0].queue_code} สำเร็จ`
+          : `พบบัตรคิวของท่านทั้งหมด ${foundList.length} รายการ สามารถกดสลับดูด้านบนบัตรคิวได้`
+      );
     } catch {
       showToast("ไม่สามารถค้นหาคิวได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง");
     } finally {
@@ -700,12 +883,13 @@ function bootstrapCitizenApp() {
   renderCitizenTicket();
   bindCitizenEvents();
 
-  if (citizenState.myTicket && "Notification" in window && Notification.permission === "granted") {
+  if (citizenState.myTickets.length > 0 && "Notification" in window && Notification.permission === "granted") {
     syncBackgroundPushSubscription(false);
   }
 
   subscribePublicBoard(citizenState.todayKey, (board) => {
     citizenState.publicBoard = board;
+    focusAnyNewlyCalledTicket();
     renderLiveBoard();
     renderCitizenTicket();
   });
