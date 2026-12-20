@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>หน้าจอแสดงผลคิว (TV Display) | License DSD Lamphun</title>
   <link rel="icon" type="image/png" href="./logo.png">
-  <meta name="theme-color" content="#1b0732">
+  <meta name="theme-color" content="#062c54">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700;800&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./css/base.css">
   <link rel="stylesheet" href="./css/tv.css">
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -28,16 +28,20 @@
           <div class="logo-fallback hidden">DSD<br>LPN</div>
         </div>
         <div>
-          <h1>สำนักงานพัฒนาฝีมือแรงงานลำพูน</h1>
+          <div class="brand-title-row">
+            <h1>สำนักงานพัฒนาฝีมือแรงงานลำพูน</h1>
+            <span class="live-pill"><span class="live-dot"></span> LIVE</span>
+          </div>
           <p>ระบบแสดงผลและเรียกคิวบริการอัตโนมัติ (License DSD Lamphun)</p>
         </div>
       </div>
+
       <div class="tv-controls">
-        <button id="btn-tv-audio" class="btn btn-gold">
+        <button id="btn-tv-audio" type="button" class="btn btn-gold">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
           <span>เปิดเสียงประกาศบนจอทีวี</span>
         </button>
-        <button id="btn-tv-fullscreen" class="btn btn-header">
+        <button id="btn-tv-fullscreen" type="button" class="btn btn-header">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
           <span>เต็มหน้าจอ</span>
         </button>
@@ -51,14 +55,18 @@
     <div id="tv-board-grid" class="tv-board-grid"></div>
 
     <footer class="tv-footer">
-      <div style="max-width: 780px;">
-        <div class="font-display" style="font-size: 18px; font-weight: 700; color: var(--dsd-gold-400);">ขอเชิญผู้รับบริการติดตามลำดับคิวบนหน้าจอนี้หรือบนโทรศัพท์มือถือของท่าน</div>
-        <div style="font-size: 15px; color: #e8def5; margin-top: 3px;">กรุณาเตรียมเอกสารและรอรับบริการใกล้เคาน์เตอร์เมื่อเหลือไม่เกิน 2 คิว เพื่อความสะดวกรวดเร็วในการให้บริการ</div>
+      <div class="tv-footer-copy" style="max-width: 780px;">
+        <div class="font-display" style="font-size: 18px; font-weight: 700; color: var(--dsd-gold-400, #fbbf24);">
+          ขอเชิญผู้รับบริการติดตามลำดับคิวบนหน้าจอนี้หรือบนโทรศัพท์มือถือของท่าน
+        </div>
+        <div style="font-size: 15px; color: #dbeafe; margin-top: 3px;">
+          กรุณาเตรียมเอกสารและรอรับบริการใกล้เคาน์เตอร์เมื่อเหลือไม่เกิน 2 คิว เพื่อความสะดวกรวดเร็วในการให้บริการ
+        </div>
       </div>
       <div class="tv-qr-box">
         <div id="tv-qr-holder"></div>
         <div>
-          <div class="font-display" style="font-size: 15px; font-weight: 700; color: var(--dsd-purple-900);">สแกนจองคิวออนไลน์</div>
+          <div class="font-display" style="font-size: 15px; font-weight: 700; color: var(--dsd-900, #0b3f6d);">สแกนจองคิวออนไลน์</div>
           <div style="font-size: 13px; color: var(--slate-500);">รับบัตรคิวและรับแจ้งเตือนบนมือถือ</div>
         </div>
       </div>
