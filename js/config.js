@@ -12,6 +12,12 @@ export const FIREBASE_CONFIG = {
   appId: "1:178975023899:web:81f89d5bcbfd8e44cba9be"
 };
 
+/* ใส่ Web Push certificate (Key pair) จาก Firebase Console > Cloud Messaging */
+export const FCM_VAPID_KEY = "BFGnW-yO1XgnYB5JaPEKNiHVYBFe6TMnJ-Fr0hhOvuLSfu0HcuAAbk8Jrsw_4ayTW4ZZtIDwIdBGxX0dbo2usTU";
+
+/* Endpoint ของ Vercel Serverless Function (หากโฮสต์เว็บและ API บน Vercel เดียวกันใช้ "/api/send-push" ได้เลย) */
+export const PUSH_API_ENDPOINT = "/api/send-push";
+
 /**
  * ตั้งค่าประเภทบริการทั้งหมด (7 ประเภท)
  * หมายเหตุ: หากปรับค่า maxDailyQuota หรือเพิ่ม key ใหม่
