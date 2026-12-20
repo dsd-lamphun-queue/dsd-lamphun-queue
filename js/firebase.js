@@ -48,6 +48,19 @@ export {
   onAuthStateChanged
 };
 
+async function sha256Hex(rawText) {
+  const encoded = new TextEncoder().encode(String(rawText));
+  const digestBuffer = await crypto.subtle.digest("SHA-256", encoded);
+  return Array.from(new Uint8Array(digestBuffer))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function buildPhoneTypeHash(rawPhone, queueTypeKey) {
+  const cleanPhone = sanitizePhoneDigits(rawPhone);
+  return sha256Hex(`${cleanPhone}::${queueTypeKey}`);
+}
+
 export async function ensureCitizenAuthSession() {
   if (auth.currentUser) return auth.currentUser;
   const credential = await signInAnonymously(auth);
@@ -66,11 +79,57 @@ export function subscribePublicBoard(todayKey, onBoardUpdate) {
   });
 }
 
-export async function findTicketByPhone(todayKey, rawPhone) {
+export async function findTicketByPhoneAndType(todayKey, rawPhone, queueTypeKey) {
   await ensureCitizenAuthSession();
-  const phoneHash = await hashPhoneNumberSha256(rawPhone);
-  const snapshot = await get(ref(database, `phone_lookup/${todayKey}/${phoneHash}`));
-  return snapshot.exists() ? snapshot.val() : null;
+  const cleanPhone = sanitizePhoneDigits(rawPhone);
+  const [typedHash, legacyHash] = await Promise.all([
+    buildPhoneTypeHash(cleanPhone, queueTypeKey),
+    hashPhoneNumberSha256(cleanPhone)
+  ]);
+
+  const typedSnap = await get(ref(database, `phone_lookup/${todayKey}/${typedHash}`));
+  if (typedSnap.exists()) return typedSnap.val();
+
+  const legacySnap = await get(ref(database, `phone_lookup/${todayKey}/${legacyHash}`));
+  if (legacySnap.exists()) {
+    const legacyData = legacySnap.val();
+    if (legacyData && legacyData.queue_type === queueTypeKey) {
+      return legacyData;
+    }
+  }
+  return null;
+}
+
+export async function findTicketsByPhone(todayKey, rawPhone) {
+  await ensureCitizenAuthSession();
+  const cleanPhone = sanitizePhoneDigits(rawPhone);
+  const typeKeys = Object.keys(QUEUE_TYPES);
+
+  const hashes = await Promise.all([
+    ...typeKeys.map((typeKey) => buildPhoneTypeHash(cleanPhone, typeKey)),
+    hashPhoneNumberSha256(cleanPhone)
+  ]);
+
+  const uniqueHashes = Array.from(new Set(hashes));
+  const snapshots = await Promise.all(
+    uniqueHashes.map((hash) => get(ref(database, `phone_lookup/${todayKey}/${hash}`)))
+  );
+
+  const foundByType = new Map();
+  snapshots.forEach((snap) => {
+    if (!snap.exists()) return;
+    const ticket = snap.val();
+    if (ticket && ticket.queue_type && QUEUE_TYPES[ticket.queue_type]) {
+      foundByType.set(ticket.queue_type, ticket);
+    }
+  });
+
+  return Array.from(foundByType.values());
+}
+
+export async function findTicketByPhone(todayKey, rawPhone) {
+  const list = await findTicketsByPhone(todayKey, rawPhone);
+  return list.length > 0 ? list[0] : null;
 }
 
 export async function reserveQueueSlot(todayKey, queueTypeKey, citizenInfo, isWalkIn = false) {
@@ -86,10 +145,10 @@ export async function reserveQueueSlot(todayKey, queueTypeKey, citizenInfo, isWa
     : sanitizePhoneDigits(citizenInfo.phone);
 
   if (!isWalkIn) {
-    const existingTicket = await findTicketByPhone(todayKey, cleanPhone);
+    const existingTicket = await findTicketByPhoneAndType(todayKey, cleanPhone, queueTypeKey);
     if (existingTicket) {
       const duplicateError = new Error(
-        `เบอร์โทรศัพท์นี้รับคิวไปแล้ว (${existingTicket.queue_code}) ระบบแสดงบัตรคิวเดิมให้แล้ว`
+        `เบอร์นี้จองคิว "${typeConfig.shortLabel}" ไปแล้ว (${existingTicket.queue_code}) ระบบแสดงบัตรคิวเดิมให้แล้ว`
       );
       duplicateError.code = "ALREADY_BOOKED";
       duplicateError.existingTicket = existingTicket;
@@ -140,8 +199,8 @@ export async function reserveQueueSlot(todayKey, queueTypeKey, citizenInfo, isWa
   await set(newBookingRef, bookingRecord);
 
   if (bookingRecord.phone !== "0000000000") {
-    const phoneHash = await hashPhoneNumberSha256(bookingRecord.phone);
-    await set(ref(database, `phone_lookup/${todayKey}/${phoneHash}`), {
+    const phoneTypeHash = await buildPhoneTypeHash(bookingRecord.phone, queueTypeKey);
+    await set(ref(database, `phone_lookup/${todayKey}/${phoneTypeHash}`), {
       booking_id: bookingRecord.booking_id,
       queue_code: bookingRecord.queue_code,
       queue_type: bookingRecord.queue_type,
@@ -252,19 +311,20 @@ export async function resetQueueTypeForToday(todayKey, queueTypeKey) {
       }
     });
 
-    const phoneChecks = await Promise.all(
+    await Promise.all(
       Array.from(uniquePhones).map(async (phone) => {
-        const phoneHash = await hashPhoneNumberSha256(phone);
-        const snap = await get(ref(database, `phone_lookup/${todayKey}/${phoneHash}`));
-        return { phoneHash, data: snap.exists() ? snap.val() : null };
+        const [typedHash, legacyHash] = await Promise.all([
+          buildPhoneTypeHash(phone, queueTypeKey),
+          hashPhoneNumberSha256(phone)
+        ]);
+        updates[`phone_lookup/${todayKey}/${typedHash}`] = null;
+
+        const legacySnap = await get(ref(database, `phone_lookup/${todayKey}/${legacyHash}`));
+        if (legacySnap.exists() && legacySnap.val()?.queue_type === queueTypeKey) {
+          updates[`phone_lookup/${todayKey}/${legacyHash}`] = null;
+        }
       })
     );
-
-    phoneChecks.forEach(({ phoneHash, data }) => {
-      if (data && data.queue_type === queueTypeKey) {
-        updates[`phone_lookup/${todayKey}/${phoneHash}`] = null;
-      }
-    });
   }
 
   await update(ref(database), updates);
