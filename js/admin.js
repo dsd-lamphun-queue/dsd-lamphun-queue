@@ -1,5 +1,6 @@
 /* ============================================================================
  * ADMIN PAGE CONTROLLER (admin.html)
+ * TOP 3-TAB WORKSPACE + ROLE-GATED ADMIN MANAGEMENT + REALTIME QUEUE CONTROL
  * ========================================================================== */
 
 import {
@@ -46,6 +47,8 @@ import {
 
 const adminState = {
   todayKey: getTodayDateKey(),
+  activeWorkspace: "queues", // "queues" | "live" | "settings"
+  isCreateAdminFormOpen: false,
   activeAdminTab: DEFAULT_QUEUE_TYPE_KEY,
   adminSearchQuery: "",
   currentAdminUser: null,
@@ -57,6 +60,46 @@ const adminState = {
   adminBookings: [],
   adminList: []
 };
+
+/* ============================================================================
+ * WORKSPACE NAVIGATION & COLLAPSIBLE ADMIN FORM HELPERS
+ * ========================================================================== */
+
+function switchAdminWorkspace(workspaceKey) {
+  if (!["queues", "live", "settings"].includes(workspaceKey)) return;
+  adminState.activeWorkspace = workspaceKey;
+
+  const panels = {
+    queues: document.getElementById("admin-panel-queues"),
+    live: document.getElementById("admin-panel-live"),
+    settings: document.getElementById("admin-panel-settings")
+  };
+
+  Object.entries(panels).forEach(([key, panelEl]) => {
+    panelEl?.classList.toggle("hidden", key !== workspaceKey);
+  });
+
+  document
+    .querySelectorAll("#admin-workspace-nav .workspace-tab-btn[data-workspace]")
+    .forEach((btn) => {
+      const isActive = btn.dataset.workspace === workspaceKey;
+      btn.classList.toggle("is-active", isActive);
+      btn.setAttribute("aria-current", isActive ? "page" : "false");
+    });
+}
+
+function setCreateAdminFormOpen(isOpen) {
+  adminState.isCreateAdminFormOpen = Boolean(isOpen);
+  const wrap = document.getElementById("create-admin-form-wrap");
+  const toggleBtn = document.getElementById("btn-toggle-create-admin-form");
+  wrap?.classList.toggle("hidden", !adminState.isCreateAdminFormOpen);
+  if (toggleBtn) {
+    toggleBtn.setAttribute("aria-expanded", String(adminState.isCreateAdminFormOpen));
+    toggleBtn.innerHTML = adminState.isCreateAdminFormOpen
+      ? `<span>ซ่อนฟอร์มเพิ่มบัญชี</span>`
+      : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>เพิ่มบัญชีเจ้าหน้าที่</span>`;
+  }
+}
 
 /* ============================================================================
  * MODAL & FORM HELPERS
@@ -156,10 +199,10 @@ function populateWalkinQueueTypeSelect() {
 
 function renderAdminLiveBoard() {
   const container = document.getElementById("live-board-container");
-  if (!container) return;
-
   const board = adminState.publicBoard;
-  container.innerHTML = Object.values(QUEUE_TYPES)
+  let totalWaitingAll = 0;
+
+  const cardsHtml = Object.values(QUEUE_TYPES)
     .map((type) => {
       const servingCode = board.serving_code?.[type.key] ?? "-";
       const issuedCount = board.counters?.[type.key] ?? 0;
@@ -168,30 +211,43 @@ function renderAdminLiveBoard() {
       const isFull = quotaUsed >= type.maxDailyQuota;
       const avgMinutes = board.avg_wait_minutes?.[type.key] ?? type.defaultAvgMinutes;
       const waitingNow = Math.max(0, issuedCount - (board.serving?.[type.key] ?? 0));
+      totalWaitingAll += waitingNow;
       const estimatedNewWait = (waitingNow + 1) * avgMinutes;
 
       return `
-        <div class="live-box ${type.isGoldTheme ? "gold-accent" : ""}">
-          <div class="live-box-top">
-            <div class="live-label">${escapeHtml(type.shortLabel)}</div>
-            <span class="live-now-tag">${servingCode === "-" ? "รอเรียกคิว" : "กำลังเรียก"}</span>
+        <div class="live-box ${type.isGoldTheme ? "gold-accent" : ""}" data-jump-queue-type="${escapeHtml(type.key)}" title="คลิกเพื่อเปิดจัดการคิว ${escapeHtml(type.shortLabel)}">
+          <div>
+            <div class="live-box-top">
+              <div class="live-label">${escapeHtml(type.shortLabel)}</div>
+              <span class="live-now-tag ${servingCode === "-" ? "is-idle" : ""}">${servingCode === "-" ? "รอเรียกคิว" : "กำลังเรียก"}</span>
+            </div>
+            <div class="live-code tabular-nums">${escapeHtml(servingCode)}</div>
+            <div class="quota-progress-track">
+              <div class="quota-progress-fill ${isFull ? "is-full" : ""}" style="width: ${quotaPercent}%"></div>
+            </div>
           </div>
-          <div class="live-code tabular-nums">${escapeHtml(servingCode)}</div>
-          <div class="quota-progress-track">
-            <div class="quota-progress-fill ${isFull ? "is-full" : ""}" style="width: ${quotaPercent}%"></div>
-          </div>
-          <div class="live-meta-row tabular-nums">
-            <span>รอรับบริการ <strong>${waitingNow}</strong> คิว</span>
-            <span>โควตา <strong>${quotaUsed}/${type.maxDailyQuota}</strong></span>
-          </div>
-          <div class="wait-badge tabular-nums">
-            ${SVG_ICONS.clock}
-            <span>เฉลี่ย ${avgMinutes} นาที/คิว • จองตอนนี้รอ ~${estimatedNewWait} นาที</span>
+          <div>
+            <div class="live-meta-row tabular-nums">
+              <span>รอรับบริการ <strong>${waitingNow}</strong> คิว</span>
+              <span>${escapeHtml(type.quotaLabel || "โควตา")} <strong>${quotaUsed}/${type.maxDailyQuota}</strong></span>
+            </div>
+            <div class="wait-badge tabular-nums">
+              ${SVG_ICONS.clock}
+              <span>เฉลี่ย ${avgMinutes} นาที/คิว • จองตอนนี้รอ ~${estimatedNewWait} น.</span>
+            </div>
           </div>
         </div>
       `;
     })
     .join("");
+
+  if (container) container.innerHTML = cardsHtml;
+
+  const navBadge = document.getElementById("admin-nav-waiting-badge");
+  if (navBadge) {
+    navBadge.textContent = String(totalWaitingAll);
+    navBadge.classList.toggle("has-waiting", totalWaitingAll > 0);
+  }
 }
 
 function renderAdminTabs() {
@@ -206,7 +262,7 @@ function renderAdminTabs() {
       const isActive = adminState.activeAdminTab === type.key;
 
       return `
-        <button class="tab-btn ${isActive ? "active" : ""}" data-admin-type="${escapeHtml(type.key)}">
+        <button type="button" class="tab-btn ${isActive ? "active" : ""}" data-admin-type="${escapeHtml(type.key)}">
           ${escapeHtml(type.shortLabel)}
           <span class="tab-badge tabular-nums">${waitingCount}</span>
         </button>
@@ -266,16 +322,16 @@ function renderAdminQueueTable() {
       const meta = STATUS_META[item.status] ?? { label: item.status, chipClass: "" };
       let actionsHtml = "-";
       if (item.status === "serving") {
-        actionsHtml = `<button class="btn btn-success btn-xs" data-complete-id="${escapeHtml(item.booking_id)}">${SVG_ICONS.check}<span>เสร็จสิ้น</span></button>`;
+        actionsHtml = `<button type="button" class="btn btn-success btn-xs" data-complete-id="${escapeHtml(item.booking_id)}">${SVG_ICONS.check}<span>เสร็จสิ้น</span></button>`;
       } else if (item.status === "waiting") {
-        actionsHtml = `<button class="btn btn-outline btn-xs" data-skip-id="${escapeHtml(item.booking_id)}">ข้ามคิว</button>`;
+        actionsHtml = `<button type="button" class="btn btn-outline btn-xs" data-skip-id="${escapeHtml(item.booking_id)}">ข้ามคิว</button>`;
       } else if (item.status === "skipped") {
-        actionsHtml = `<button class="btn btn-gold btn-xs" data-restore-id="${escapeHtml(item.booking_id)}">${SVG_ICONS.restore}<span>คืนคิว</span></button>`;
+        actionsHtml = `<button type="button" class="btn btn-gold btn-xs" data-restore-id="${escapeHtml(item.booking_id)}">${SVG_ICONS.restore}<span>คืนคิว</span></button>`;
       }
 
       return `
         <tr class="${item.status === "serving" ? "row-serving" : ""}">
-          <td><strong class="font-display tabular-nums" style="color:var(--dsd-purple-900);">${escapeHtml(item.queue_code)}</strong></td>
+          <td><strong class="font-display tabular-nums" style="color:var(--dsd-900);">${escapeHtml(item.queue_code)}</strong></td>
           <td>${escapeHtml(item.first_name)} ${escapeHtml(item.last_name)}</td>
           <td class="tabular-nums">${escapeHtml(item.phone)}</td>
           <td>${item.is_walk_in ? "Walk-in" : "QR ออนไลน์"}</td>
@@ -289,6 +345,7 @@ function renderAdminQueueTable() {
 
 function renderAdminListTable() {
   const tbody = document.getElementById("admin-list-tbody");
+  if (!tbody) return;
   const isSuperAdmin = adminState.currentAdminRole === "super_admin";
 
   tbody.innerHTML = adminState.adminList
@@ -297,8 +354,8 @@ function renderAdminListTable() {
       const actionHtml =
         isSuperAdmin && !isSuper
           ? `
-            <button class="btn btn-outline btn-xs" style="margin-right:4px;" data-edit-admin-uid="${escapeHtml(admin.admin_uid)}">แก้ไข</button>
-            <button class="btn btn-ghost-danger btn-xs" data-delete-admin-uid="${escapeHtml(admin.admin_uid)}">ลบสิทธิ์</button>
+            <button type="button" class="btn btn-outline btn-xs" style="margin-right:4px;" data-edit-admin-uid="${escapeHtml(admin.admin_uid)}">แก้ไข</button>
+            <button type="button" class="btn btn-ghost-danger btn-xs" data-delete-admin-uid="${escapeHtml(admin.admin_uid)}">ลบสิทธิ์</button>
           `
           : "-";
 
@@ -345,13 +402,17 @@ function subscribeAdminDataRealtime() {
     renderAdminQueueTable();
   });
 
-  const unsubAdmins = onValue(ref(database, "admins"), (snapshot) => {
-    const raw = snapshot.val() ?? {};
-    adminState.adminList = Object.values(raw);
-    renderAdminListTable();
-  });
+  adminState.adminUnsubscribers.push(unsubBoard, unsubBookings);
 
-  adminState.adminUnsubscribers.push(unsubBoard, unsubBookings, unsubAdmins);
+  // โหลดรายชื่อบัญชีผู้ดูแลเฉพาะเมื่อสิทธิ์เป็นแอดมินหลักเท่านั้น
+  if (adminState.currentAdminRole === "super_admin") {
+    const unsubAdmins = onValue(ref(database, "admins"), (snapshot) => {
+      const raw = snapshot.val() ?? {};
+      adminState.adminList = Object.values(raw);
+      renderAdminListTable();
+    });
+    adminState.adminUnsubscribers.push(unsubAdmins);
+  }
 }
 
 /* ============================================================================
@@ -399,6 +460,32 @@ function bindAdminEvents() {
   });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeAllModals();
+  });
+
+  // สลับเมนูหลัก 3 หมวด (จัดการคิว / ภาพรวมคิวสด / ตั้งค่าระบบ)
+  document.getElementById("admin-workspace-nav")?.addEventListener("click", (event) => {
+    const btn = event.target.closest(".workspace-tab-btn[data-workspace]");
+    if (!btn) return;
+    switchAdminWorkspace(btn.dataset.workspace);
+  });
+
+  // คลิกการ์ดในหน้าภาพรวมคิวสด -> กระโดดไปจัดการคิวประเภทนั้นทันที
+  document.getElementById("live-board-container")?.addEventListener("click", (event) => {
+    const card = event.target.closest(".live-box[data-jump-queue-type]");
+    if (!card) return;
+    const targetType = card.dataset.jumpQueueType;
+    if (!QUEUE_TYPES[targetType]) return;
+    adminState.activeAdminTab = targetType;
+    renderAdminQueueTable();
+    switchAdminWorkspace("queues");
+  });
+
+  // พับ/กางฟอร์มเพิ่มบัญชีเจ้าหน้าที่ในหน้าตั้งค่าระบบ
+  document.getElementById("btn-toggle-create-admin-form")?.addEventListener("click", () => {
+    setCreateAdminFormOpen(!adminState.isCreateAdminFormOpen);
+    if (adminState.isCreateAdminFormOpen) {
+      document.getElementById("new-admin-name")?.focus();
+    }
   });
 
   document.getElementById("walkin-phone")?.addEventListener("input", (event) => {
@@ -638,6 +725,7 @@ function bindAdminEvents() {
     try {
       await createAdditionalAdminAccount(name, email, password);
       event.target.reset();
+      setCreateAdminFormOpen(false);
       showToast(`เพิ่มบัญชีเจ้าหน้าที่ ${email} สำเร็จ`);
     } catch (error) {
       showToast(`ไม่สามารถเพิ่มบัญชีได้: ${error.message}`);
@@ -708,7 +796,7 @@ function bindAdminEvents() {
   });
   document.getElementById("btn-confirm-modal-cancel").addEventListener("click", closeAllModals);
 
-  // ส่งออก Excel และป้าย QR Code (ชี้ไปหน้าประชาชน index.html)
+  // ส่งออก Excel และป้าย QR Code (โทนน้ำเงิน DSD)
   document.getElementById("btn-export-excel").addEventListener("click", exportDailyBookingsToExcel);
 
   document.getElementById("btn-show-qr").addEventListener("click", () => {
@@ -719,7 +807,7 @@ function bindAdminEvents() {
       text: citizenUrl,
       width: 230,
       height: 230,
-      colorDark: "#240a42",
+      colorDark: "#0b3f6d",
       colorLight: "#ffffff"
     });
     document.getElementById("qr-url-text").textContent = citizenUrl;
@@ -767,11 +855,16 @@ function bootstrapAdminApp() {
     if (adminProfile) {
       adminState.currentAdminUser = user;
       adminState.currentAdminRole = adminProfile.role || "staff";
-      const roleLabel = adminState.currentAdminRole === "super_admin" ? "แอดมินหลัก" : "เจ้าหน้าที่";
+      const isSuperAdmin = adminState.currentAdminRole === "super_admin";
+      const roleLabel = isSuperAdmin ? "แอดมินหลัก" : "เจ้าหน้าที่";
+
       document.getElementById("logged-in-admin-email").textContent = `${user.email} (${roleLabel})`;
       document
-        .getElementById("create-admin-form")
-        .classList.toggle("hidden", adminState.currentAdminRole !== "super_admin");
+        .getElementById("admin-management-card")
+        ?.classList.toggle("hidden", !isSuperAdmin);
+      setCreateAdminFormOpen(false);
+      switchAdminWorkspace("queues");
+
       document.getElementById("admin-login-card").classList.add("hidden");
       document.getElementById("admin-dashboard").classList.remove("hidden");
       subscribeAdminDataRealtime();
@@ -779,6 +872,8 @@ function bootstrapAdminApp() {
       unsubscribeAdminDataRealtime();
       adminState.currentAdminUser = null;
       adminState.currentAdminRole = null;
+      setCreateAdminFormOpen(false);
+      switchAdminWorkspace("queues");
       document.getElementById("admin-login-card").classList.remove("hidden");
       document.getElementById("admin-dashboard").classList.add("hidden");
     }
