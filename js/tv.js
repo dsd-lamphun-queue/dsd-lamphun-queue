@@ -1,10 +1,12 @@
 /* ============================================================================
  * TV DISPLAY PAGE CONTROLLER (tv.html)
- * MODERN DSD DEEP BLUE & GOLD THEME
+ * MODERN DSD DEEP BLUE & GOLD THEME + ONLINE BOOKING STATUS SYNC + RECALL AUDIO
  * ========================================================================== */
 
 import { QUEUE_TYPES, SVG_ICONS } from "./config.js";
 import {
+  isOnlineBookingOpen,
+  getBookingCloseMeta,
   getPageUrl,
   getTodayDateKey,
   formatThaiDateShort,
@@ -21,13 +23,68 @@ import {
   announceWithThaiFemaleVoice
 } from "./alerts.js";
 
+const DEFAULT_TV_FOOTER = {
+  title: "ขอเชิญผู้รับบริการติดตามลำดับคิวบนหน้าจอนี้หรือบนโทรศัพท์มือถือของท่าน",
+  desc: "กรุณาเตรียมเอกสารและรอรับบริการใกล้เคาน์เตอร์เมื่อเหลือไม่เกิน 2 คิว เพื่อความสะดวกรวดเร็วในการให้บริการ",
+  qrTitle: "สแกนจองคิวออนไลน์",
+  qrSubtitle: "รับบัตรคิวและรับแจ้งเตือนบนมือถือ"
+};
+
 const tvState = {
   todayKey: getTodayDateKey(),
   tvAudioEnabled: false,
+  hasLoadedBoard: false,
   tvBoardInitialized: false,
   prevTvServingCodes: {},
+  prevTvLastCallAt: {},
   publicBoard: createEmptyPublicBoard()
 };
+
+function renderTvBookingStatus() {
+  const pill = document.getElementById("tv-booking-pill");
+  const pillText = document.getElementById("tv-booking-pill-text");
+  const footer = document.getElementById("tv-footer");
+  const footerTitle = document.getElementById("tv-footer-title");
+  const footerDesc = document.getElementById("tv-footer-desc");
+  const qrBox = document.getElementById("tv-qr-box");
+  const qrBadge = document.getElementById("tv-qr-badge");
+  const qrTitle = document.getElementById("tv-qr-title");
+  const qrSubtitle = document.getElementById("tv-qr-subtitle");
+
+  if (!tvState.hasLoadedBoard) {
+    if (pill) pill.className = "tv-booking-pill is-loading";
+    if (pillText) pillText.textContent = "กำลังตรวจสอบสถานะรับจอง...";
+    return;
+  }
+
+  const isOpen = isOnlineBookingOpen(tvState.publicBoard);
+  const closeMeta = getBookingCloseMeta(tvState.publicBoard);
+
+  if (isOpen) {
+    if (pill) pill.className = "tv-booking-pill is-open";
+    if (pillText) pillText.textContent = "เปิดรับจองคิวออนไลน์";
+    footer?.classList.remove("is-booking-closed");
+    if (footerTitle) footerTitle.textContent = DEFAULT_TV_FOOTER.title;
+    if (footerDesc) footerDesc.textContent = DEFAULT_TV_FOOTER.desc;
+    qrBox?.classList.remove("is-booking-closed");
+    qrBadge?.classList.add("hidden");
+    if (qrTitle) qrTitle.textContent = DEFAULT_TV_FOOTER.qrTitle;
+    if (qrSubtitle) qrSubtitle.textContent = DEFAULT_TV_FOOTER.qrSubtitle;
+  } else {
+    if (pill) pill.className = "tv-booking-pill is-closed";
+    if (pillText) pillText.textContent = `ปิดรับจองออนไลน์ • ${closeMeta.badge}`;
+    footer?.classList.add("is-booking-closed");
+    if (footerTitle) footerTitle.textContent = closeMeta.title;
+    if (footerDesc) footerDesc.textContent = closeMeta.description;
+    qrBox?.classList.add("is-booking-closed");
+    if (qrBadge) {
+      qrBadge.textContent = closeMeta.badge;
+      qrBadge.classList.remove("hidden");
+    }
+    if (qrTitle) qrTitle.textContent = "สแกนเช็กสถานะคิวเดิม";
+    if (qrSubtitle) qrSubtitle.textContent = "สำหรับผู้ที่มีบัตรคิวอยู่แล้ว";
+  }
+}
 
 function renderTvDisplayBoard() {
   const board = tvState.publicBoard;
@@ -40,21 +97,31 @@ function renderTvDisplayBoard() {
     .map((type) => {
       const servingCode = board.serving_code?.[type.key] ?? "-";
       const isIdle = servingCode === "-";
+      const lastCallAt = Number(board.last_call_at?.[type.key] || 0);
       const prevCode = tvState.prevTvServingCodes[type.key];
-      const hasChangedToActive =
-        tvState.tvBoardInitialized && !isIdle && servingCode !== prevCode;
+      const prevCallAt = Number(tvState.prevTvLastCallAt[type.key] || 0);
 
-      if (hasChangedToActive) {
-        changedAnnouncements.push({ type, servingCode });
+      const isNewQueueCall =
+        tvState.tvBoardInitialized && !isIdle && servingCode !== prevCode;
+      const isRecallCurrent =
+        tvState.tvBoardInitialized && !isIdle && lastCallAt > prevCallAt;
+      const shouldHighlightAndSpeak = isNewQueueCall || isRecallCurrent;
+
+      if (shouldHighlightAndSpeak) {
+        changedAnnouncements.push({ type, servingCode, lastCallAt });
       }
-      tvState.prevTvServingCodes[type.key] = servingCode;
+
+      if (tvState.hasLoadedBoard) {
+        tvState.prevTvServingCodes[type.key] = servingCode;
+        tvState.prevTvLastCallAt[type.key] = lastCallAt;
+      }
 
       const issuedCount = board.counters?.[type.key] ?? 0;
       const avgMinutes = board.avg_wait_minutes?.[type.key] ?? type.defaultAvgMinutes;
       const waitingNow = Math.max(0, issuedCount - (board.serving?.[type.key] ?? 0));
 
       return `
-        <div class="tv-card ${type.isGoldTheme ? "tv-gold" : ""} ${isIdle ? "tv-idle" : "tv-active"} ${hasChangedToActive ? "tv-flash" : ""}">
+        <div class="tv-card ${type.isGoldTheme ? "tv-gold" : ""} ${isIdle ? "tv-idle" : "tv-active"} ${shouldHighlightAndSpeak ? "tv-flash" : ""}">
           <div>
             <div class="tv-card-title">${escapeHtml(type.shortLabel)}</div>
             <div class="tv-card-counter">${escapeHtml(type.counterName)}</div>
@@ -78,9 +145,12 @@ function renderTvDisplayBoard() {
     })
     .join("");
 
-  tvState.tvBoardInitialized = true;
+  if (tvState.hasLoadedBoard) {
+    tvState.tvBoardInitialized = true;
+  }
 
   if (tvState.tvAudioEnabled && changedAnnouncements.length > 0) {
+    changedAnnouncements.sort((a, b) => a.lastCallAt - b.lastCallAt);
     const latest = changedAnnouncements[changedAnnouncements.length - 1];
     const spokenCode = formatQueueCodeForSpeech(latest.servingCode);
     announceWithThaiFemaleVoice(
@@ -152,10 +222,13 @@ function bootstrapTvApp() {
   preloadThaiFemaleVoice();
   updateTvClock();
   bindTvEvents();
+  renderTvBookingStatus();
   renderTvDisplayBoard();
 
   subscribePublicBoard(tvState.todayKey, (board) => {
     tvState.publicBoard = board;
+    tvState.hasLoadedBoard = true;
+    renderTvBookingStatus();
     renderTvDisplayBoard();
   });
 
