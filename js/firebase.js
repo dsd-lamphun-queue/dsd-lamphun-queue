@@ -88,9 +88,12 @@ export async function reserveQueueSlot(todayKey, queueTypeKey, citizenInfo, isWa
   if (!isWalkIn) {
     const existingTicket = await findTicketByPhone(todayKey, cleanPhone);
     if (existingTicket) {
-      throw new Error(
-        `เบอร์โทรศัพท์นี้รับคิวไปแล้ว (${existingTicket.queue_code}) กรุณาใช้ปุ่ม "ค้นหาคิวเดิมด้วยเบอร์โทร"`
+      const duplicateError = new Error(
+        `เบอร์โทรศัพท์นี้รับคิวไปแล้ว (${existingTicket.queue_code}) ระบบแสดงบัตรคิวเดิมให้แล้ว`
       );
+      duplicateError.code = "ALREADY_BOOKED";
+      duplicateError.existingTicket = existingTicket;
+      throw duplicateError;
     }
   }
 
@@ -226,7 +229,6 @@ export async function resetQueueTypeForToday(todayKey, queueTypeKey) {
     [`push_tokens/${todayKey}/${queueTypeKey}`]: null
   };
 
-  // หากใช้โควตารวมกับประเภทอื่น (เช่น สัมภาษณ์รอบเช้า/รอบบ่าย) ให้คำนวณโควตาคงเหลือใหม่
   if (typeConfig.quotaKey !== queueTypeKey) {
     const currentCounters = countersSnap.exists() ? countersSnap.val() : {};
     const remainingSharedCount = Object.values(QUEUE_TYPES)
@@ -235,7 +237,6 @@ export async function resetQueueTypeForToday(todayKey, queueTypeKey) {
     updates[`public_board/${todayKey}/counters/${typeConfig.quotaKey}`] = remainingSharedCount;
   }
 
-  // ลบเฉพาะรายการจองของประเภทนี้ และลบ phone_lookup เฉพาะเบอร์ของประเภทนี้โดยไม่ต้องอ่านทั้งโหนด phone_lookup
   if (bookingsSnap.exists()) {
     const allBookings = bookingsSnap.val();
     const targetEntries = Object.entries(allBookings).filter(
