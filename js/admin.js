@@ -493,7 +493,7 @@ function bindAdminEvents() {
     }
   });
 
-  // เรียกซ้ำคิวปัจจุบัน (บันทึกเวลาเรียกซ้ำลงฐานข้อมูลให้มือถือประชาชนเด้งเตือนใหม่ทุกครั้ง)
+  // เรียกซ้ำคิวปัจจุบัน
   const recallBtn = document.getElementById("btn-recall-current");
   recallBtn.addEventListener("click", async () => {
     const servingItem = adminState.adminBookings.find(
@@ -566,8 +566,13 @@ function bindAdminEvents() {
       const updates = {
         [`private_bookings/${adminState.todayKey}/${bookingId}/status`]: "completed"
       };
-      if (target && adminState.publicBoard.serving_code?.[target.queue_type] === target.queue_code) {
-        updates[`public_board/${adminState.todayKey}/serving_code/${target.queue_type}`] = "-";
+      if (target) {
+        updates[
+          `public_board/${adminState.todayKey}/completed_orders/${target.queue_type}/${target.order_number}`
+        ] = true;
+        if (adminState.publicBoard.serving_code?.[target.queue_type] === target.queue_code) {
+          updates[`public_board/${adminState.todayKey}/serving_code/${target.queue_type}`] = "-";
+        }
       }
       await update(ref(database), updates);
       return showToast("บันทึกสถานะเสร็จสิ้นบริการเรียบร้อยแล้ว");
@@ -605,12 +610,17 @@ function bindAdminEvents() {
       async () => {
         await resetQueueTypeForToday(adminState.todayKey, targetTypeKey);
 
-        // ล้างบัตรคิวในเครื่องนี้เฉพาะกรณีที่ตรงกับประเภทที่ถูกรีเซ็ต
-        const storageKey = `dsd_ticket_${adminState.todayKey}`;
         try {
-          const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+          const singleKey = `dsd_ticket_${adminState.todayKey}`;
+          const listKey = `dsd_tickets_${adminState.todayKey}`;
+          const saved = JSON.parse(localStorage.getItem(singleKey) || "null");
           if (saved && saved.queue_type === targetTypeKey) {
-            localStorage.removeItem(storageKey);
+            localStorage.removeItem(singleKey);
+          }
+          const savedList = JSON.parse(localStorage.getItem(listKey) || "[]");
+          if (Array.isArray(savedList)) {
+            const remaining = savedList.filter((t) => t && t.queue_type !== targetTypeKey);
+            localStorage.setItem(listKey, JSON.stringify(remaining));
           }
         } catch {}
 
@@ -725,11 +735,16 @@ function bindAdminEvents() {
       "ยืนยันรีเซ็ตคิวทั้งหมด",
       true,
       async () => {
-        await set(ref(database, `public_board/${adminState.todayKey}`), createEmptyPublicBoard());
+        const emptyBoard = {
+          ...createEmptyPublicBoard(),
+          reset_all_at: Date.now()
+        };
+        await set(ref(database, `public_board/${adminState.todayKey}`), emptyBoard);
         await set(ref(database, `private_bookings/${adminState.todayKey}`), null);
         await set(ref(database, `phone_lookup/${adminState.todayKey}`), null);
         await set(ref(database, `push_tokens/${adminState.todayKey}`), null);
         localStorage.removeItem(`dsd_ticket_${adminState.todayKey}`);
+        localStorage.removeItem(`dsd_tickets_${adminState.todayKey}`);
         showToast("รีเซ็ตล้างคิววันนี้ทั้งหมดเรียบร้อยแล้ว");
       }
     );
