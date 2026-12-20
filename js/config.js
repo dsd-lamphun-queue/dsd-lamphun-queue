@@ -1,5 +1,5 @@
 /* ============================================================================
- * CONFIGURATION & CONSTANTS (ศูนย์กลางตั้งค่าระบบและ 7 ประเภทบริการ)
+ * CONFIGURATION & CONSTANTS (ศูนย์กลางตั้งค่าระบบและประเภทบริการ)
  * ========================================================================== */
 
 export const FIREBASE_CONFIG = {
@@ -15,19 +15,19 @@ export const FIREBASE_CONFIG = {
 /* ใส่ Web Push certificate (Key pair) จาก Firebase Console > Cloud Messaging */
 export const FCM_VAPID_KEY = "BFGnW-yO1XgnYB5JaPEKNiHVYBFe6TMnJ-Fr0hhOvuLSfu0HcuAAbk8Jrsw_4ayTW4ZZtIDwIdBGxX0dbo2usTU";
 
-/* Endpoint ของ Vercel Serverless Function (หากโฮสต์เว็บและ API บน Vercel เดียวกันใช้ "/api/send-push" ได้เลย) */
+/* Endpoint ของ Vercel Serverless Function */
 export const PUSH_API_ENDPOINT = "/api/send-push";
 
 /**
- * ตั้งค่าประเภทบริการทั้งหมด (7 ประเภท)
- * หมายเหตุ: หากปรับค่า maxDailyQuota หรือเพิ่ม key ใหม่
- * ต้องอัปเดตตัวเลขจำกัดโควตาใน database.rules.json ให้ตรงกันด้วย
+ * ตั้งค่าประเภทบริการทั้งหมด
+ * - แก้ชื่อแสดงผลได้ที่ label, shortLabel, description, counterName, excelSheetName
+ * - คงชื่อ key และ quotaKey เดิมไว้เพื่อให้ตรงกับ Firebase Realtime Database Rules
  */
 export const QUEUE_TYPES = {
   general: {
     key: "general",
-    label: "บริการประชาชนทั่วไป",
-    shortLabel: "ประชาชนทั่วไป",
+    label: "งานฝึกอบรม",
+    shortLabel: "งานฝึกอบรม",
     description: "รหัสคิว A01–A30 • ตลอดวันทำการ",
     quotaLabel: "โควตา",
     prefix: "A",
@@ -35,42 +35,42 @@ export const QUEUE_TYPES = {
     maxDailyQuota: 30,
     sessionLabel: "ตลอดวัน",
     defaultAvgMinutes: 10,
-    counterName: "ช่องบริการประชาชนทั่วไป",
-    excelSheetName: "ประชาชนทั่วไป",
+    counterName: "ช่องบริการงานฝึกอบรม",
+    excelSheetName: "งานฝึกอบรม",
     isGoldTheme: false
   },
   interview_morning: {
     key: "interview_morning",
-    label: "สัมภาษณ์ช่าง (ภาคเช้า 08:30–12:00)",
-    shortLabel: "สัมภาษณ์ช่าง (เช้า)",
+    label: "ประเมินความรู้ความสามารถ (ช่วงเช้า 08:30–12:00)",
+    shortLabel: "ประเมินความรู้ความสามารถ (ช่วงเช้า)",
     description: "เวลา 08:30–12:00 น. • รหัส BM",
-    quotaLabel: "รวมสัมภาษณ์",
+    quotaLabel: "รวมประเมินฯ",
     prefix: "BM",
     quotaKey: "interview_total",
     maxDailyQuota: 20,
-    sessionLabel: "ภาคเช้า",
+    sessionLabel: "ช่วงเช้า",
     defaultAvgMinutes: 15,
-    counterName: "ห้องสัมภาษณ์ช่าง ภาคเช้า",
-    excelSheetName: "สัมภาษณ์ช่าง_เช้า",
+    counterName: "ห้องประเมินความรู้ความสามารถ ช่วงเช้า",
+    excelSheetName: "ประเมินความรู้ฯ_ช่วงเช้า",
     isGoldTheme: true
   },
   interview_afternoon: {
     key: "interview_afternoon",
-    label: "สัมภาษณ์ช่าง (ภาคบ่าย 13:00–16:30)",
-    shortLabel: "สัมภาษณ์ช่าง (บ่าย)",
+    label: "ประเมินความรู้ความสามารถ (ช่วงบ่าย 13:00–16:30)",
+    shortLabel: "ประเมินความรู้ความสามารถ (ช่วงบ่าย)",
     description: "เวลา 13:00–16:30 น. • รหัส BA",
-    quotaLabel: "รวมสัมภาษณ์",
+    quotaLabel: "รวมประเมินฯ",
     prefix: "BA",
     quotaKey: "interview_total",
     maxDailyQuota: 20,
-    sessionLabel: "ภาคบ่าย",
+    sessionLabel: "ช่วงบ่าย",
     defaultAvgMinutes: 15,
-    counterName: "ห้องสัมภาษณ์ช่าง ภาคบ่าย",
-    excelSheetName: "สัมภาษณ์ช่าง_บ่าย",
+    counterName: "ห้องประเมินความรู้ความสามารถ ช่วงบ่าย",
+    excelSheetName: "ประเมินความรู้ฯ_ช่วงบ่าย",
     isGoldTheme: true
   },
 
-  /* ---------- 4 ประเภทบริการใหม่ (ปรับชื่อ/รหัส/โควตาได้ตรงนี้) ---------- */
+  /* ---------- ประเภทบริการอื่น ๆ (หากไม่ใช้รายการไหนสามารถลบบล็อกนั้นออกได้) ---------- */
   skill_test: {
     key: "skill_test",
     label: "ทดสอบมาตรฐานฝีมือแรงงาน",
