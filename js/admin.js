@@ -1,6 +1,6 @@
 /* ============================================================================
  * ADMIN PAGE CONTROLLER (admin.html)
- * TOP 3-TAB WORKSPACE + ROLE-GATED ADMIN MANAGEMENT + REALTIME QUEUE CONTROL
+ * TOP 3-TAB WORKSPACE + BOOKING GATE CONTROL + ROLE-GATED ADMIN MANAGEMENT
  * ========================================================================== */
 
 import {
@@ -12,6 +12,9 @@ import {
   PUSH_API_ENDPOINT
 } from "./config.js";
 import {
+  BOOKING_CLOSE_REASONS,
+  isOnlineBookingOpen,
+  getBookingCloseMeta,
   getPageUrl,
   getTodayDateKey,
   formatThaiDateShort,
@@ -33,6 +36,7 @@ import {
   onAuthStateChanged,
   verifyIsRegisteredAdmin,
   subscribePublicBoard,
+  setOnlineBookingStatus,
   reserveQueueSlot,
   callNextWaitingQueue,
   recallCurrentServingQueue,
@@ -57,9 +61,126 @@ const adminState = {
   editingAdminUid: null,
   pendingConfirmCallback: null,
   publicBoard: createEmptyPublicBoard(),
+  hasLoadedBoard: false,
+  lastSyncedCloseReason: null,
+  isUpdatingBookingGate: false,
   adminBookings: [],
   adminList: []
 };
+
+/* ============================================================================
+ * ONLINE BOOKING GATE CONTROL (เปิด–ปิดรับลงทะเบียนคิวออนไลน์)
+ * ========================================================================== */
+
+function populateBookingCloseReasonSelect() {
+  const selectEl = document.getElementById("select-booking-close-reason");
+  if (!selectEl) return;
+  selectEl.innerHTML = Object.values(BOOKING_CLOSE_REASONS)
+    .map(
+      (reason) =>
+        `<option value="${escapeHtml(reason.key)}">${escapeHtml(reason.adminLabel)}</option>`
+    )
+    .join("");
+}
+
+function formatBookingUpdatedAt(timestamp) {
+  const num = Number(timestamp || 0);
+  if (!Number.isFinite(num) || num <= 0) return "";
+  const date = new Date(num);
+  if (Number.isNaN(date.getTime())) return "";
+  const timeStr = date.toLocaleTimeString("th-TH", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Bangkok"
+  });
+  return `อัปเดตล่าสุด ${timeStr} น.`;
+}
+
+function renderBookingGateControl() {
+  const bar = document.getElementById("booking-gate-bar");
+  const statusTextEl = document.getElementById("booking-gate-status-text");
+  const updatedAtEl = document.getElementById("booking-gate-updated-at");
+  const reasonLabelEl = document.getElementById("booking-gate-reason-label");
+  const reasonSelect = document.getElementById("select-booking-close-reason");
+  const updateReasonBtn = document.getElementById("btn-update-close-reason");
+  const toggleBtn = document.getElementById("btn-toggle-booking-gate");
+
+  if (!bar || !statusTextEl || !reasonSelect || !toggleBtn) return;
+
+  if (!adminState.hasLoadedBoard) {
+    bar.className = "booking-gate-bar is-loading";
+    statusTextEl.textContent = "กำลังตรวจสอบสถานะการรับจองออนไลน์...";
+    updatedAtEl?.classList.add("hidden");
+    reasonSelect.disabled = true;
+    updateReasonBtn?.classList.add("hidden");
+    toggleBtn.disabled = true;
+    toggleBtn.className = "btn btn-primary btn-sm";
+    toggleBtn.textContent = "กำลังโหลด...";
+    return;
+  }
+
+  const isOpen = isOnlineBookingOpen(adminState.publicBoard);
+  const closeMeta = getBookingCloseMeta(adminState.publicBoard);
+
+  // ซิงก์ dropdown เฉพาะตอนค่าบนเซิร์ฟเวอร์เปลี่ยน เพื่อไม่ทับตัวเลือกที่เจ้าหน้าที่กำลังเลือกค้างไว้
+  if (adminState.lastSyncedCloseReason !== closeMeta.key) {
+    reasonSelect.value = closeMeta.key;
+    adminState.lastSyncedCloseReason = closeMeta.key;
+  }
+
+  const updatedText = formatBookingUpdatedAt(adminState.publicBoard.booking_status_updated_at);
+  if (updatedAtEl) {
+    updatedAtEl.textContent = updatedText;
+    updatedAtEl.classList.toggle("hidden", !updatedText);
+  }
+
+  const busy = adminState.isUpdatingBookingGate;
+  reasonSelect.disabled = busy;
+  toggleBtn.disabled = busy;
+
+  if (isOpen) {
+    bar.className = "booking-gate-bar is-open";
+    statusTextEl.textContent = "เปิดรับลงทะเบียนคิวออนไลน์อยู่";
+    if (reasonLabelEl) reasonLabelEl.textContent = "เหตุผลเมื่อปิด:";
+    updateReasonBtn?.classList.add("hidden");
+    toggleBtn.className = "btn btn-danger btn-sm";
+    toggleBtn.textContent = busy ? "กำลังบันทึก..." : "ปิดรับจองออนไลน์";
+  } else {
+    bar.className = "booking-gate-bar is-closed";
+    statusTextEl.textContent = `ปิดรับจองออนไลน์ • ${closeMeta.badge}`;
+    if (reasonLabelEl) reasonLabelEl.textContent = "เหตุผลที่แสดง:";
+    const hasPendingReasonChange = reasonSelect.value !== closeMeta.key;
+    if (updateReasonBtn) {
+      updateReasonBtn.classList.toggle("hidden", !hasPendingReasonChange);
+      updateReasonBtn.disabled = busy;
+    }
+    toggleBtn.className = "btn btn-success btn-sm";
+    toggleBtn.textContent = busy ? "กำลังบันทึก..." : "เปิดรับจองออนไลน์";
+  }
+}
+
+async function applyOnlineBookingStatus(isOpen, reasonKey) {
+  if (adminState.isUpdatingBookingGate) return;
+  const safeReasonKey = BOOKING_CLOSE_REASONS[reasonKey] ? reasonKey : "outside_hours";
+
+  adminState.isUpdatingBookingGate = true;
+  renderBookingGateControl();
+  try {
+    await setOnlineBookingStatus(adminState.todayKey, isOpen, safeReasonKey);
+    adminState.lastSyncedCloseReason = safeReasonKey;
+    if (isOpen) {
+      showToast("เปิดระบบรับลงทะเบียนคิวออนไลน์เรียบร้อยแล้ว");
+    } else {
+      showToast(`ปิดรับจองคิวออนไลน์แล้ว (${BOOKING_CLOSE_REASONS[safeReasonKey].badge})`);
+    }
+  } catch (error) {
+    showToast(`ไม่สามารถอัปเดตสถานะการรับจองได้: ${error.message}`);
+  } finally {
+    adminState.isUpdatingBookingGate = false;
+    renderBookingGateControl();
+  }
+}
 
 /* ============================================================================
  * WORKSPACE NAVIGATION & COLLAPSIBLE ADMIN FORM HELPERS
@@ -110,7 +231,7 @@ function openConfirmActionModal(titleText, messageText, confirmButtonText, isDan
   document.getElementById("confirm-modal-message").textContent = messageText;
   const okBtn = document.getElementById("btn-confirm-modal-ok");
   okBtn.textContent = confirmButtonText;
-  okBtn.className = `btn ${isDanger ? "btn-danger" : "btn-primary"} btn-full`;
+  okBtn.className = `btn ${isDanger ? "btn-danger" : "btn-success"} btn-full`;
   adminState.pendingConfirmCallback = onConfirm;
   document.getElementById("confirm-action-modal").classList.remove("hidden");
 }
@@ -383,8 +504,12 @@ function unsubscribeAdminDataRealtime() {
   });
   adminState.adminUnsubscribers = [];
   adminState.publicBoard = createEmptyPublicBoard();
+  adminState.hasLoadedBoard = false;
+  adminState.lastSyncedCloseReason = null;
+  adminState.isUpdatingBookingGate = false;
   adminState.adminBookings = [];
   adminState.adminList = [];
+  renderBookingGateControl();
 }
 
 function subscribeAdminDataRealtime() {
@@ -392,6 +517,8 @@ function subscribeAdminDataRealtime() {
 
   const unsubBoard = subscribePublicBoard(adminState.todayKey, (board) => {
     adminState.publicBoard = board;
+    adminState.hasLoadedBoard = true;
+    renderBookingGateControl();
     renderAdminLiveBoard();
     renderAdminQueueTable();
   });
@@ -460,6 +587,48 @@ function bindAdminEvents() {
   });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeAllModals();
+  });
+
+  // ควบคุมการเปิด–ปิดรับลงทะเบียนคิวออนไลน์
+  document.getElementById("select-booking-close-reason")?.addEventListener("change", () => {
+    renderBookingGateControl();
+  });
+
+  document.getElementById("btn-update-close-reason")?.addEventListener("click", async () => {
+    if (!adminState.hasLoadedBoard || isOnlineBookingOpen(adminState.publicBoard)) return;
+    const reasonKey = document.getElementById("select-booking-close-reason")?.value || "outside_hours";
+    await applyOnlineBookingStatus(false, reasonKey);
+  });
+
+  document.getElementById("btn-toggle-booking-gate")?.addEventListener("click", () => {
+    if (!adminState.hasLoadedBoard || adminState.isUpdatingBookingGate) return;
+
+    const currentlyOpen = isOnlineBookingOpen(adminState.publicBoard);
+    const reasonSelect = document.getElementById("select-booking-close-reason");
+    const selectedReasonKey = reasonSelect?.value || "outside_hours";
+    const meta = BOOKING_CLOSE_REASONS[selectedReasonKey] || BOOKING_CLOSE_REASONS.outside_hours;
+
+    if (currentlyOpen) {
+      openConfirmActionModal(
+        "ยืนยันการปิดรับจองคิวออนไลน์",
+        `ประชาชนที่สแกน QR Code จะไม่สามารถจองคิวใหม่ได้ชั่วคราว และจะแสดงข้อความ "${meta.badge}" (ผู้ที่มีบัตรคิวแล้วยังตรวจสอบสถานะได้ตามปกติ)`,
+        "ยืนยันปิดรับจอง",
+        true,
+        async () => {
+          await applyOnlineBookingStatus(false, meta.key);
+        }
+      );
+    } else {
+      openConfirmActionModal(
+        "ยืนยันการเปิดรับจองคิวออนไลน์",
+        "ระบบจะเปิดให้ประชาชนลงทะเบียนรับบัตรคิวออนไลน์ได้ทันที สำหรับทุกประเภทบริการที่โควตายังไม่เต็ม",
+        "ยืนยันเปิดรับจอง",
+        false,
+        async () => {
+          await applyOnlineBookingStatus(true, meta.key);
+        }
+      );
+    }
   });
 
   // สลับเมนูหลัก 3 หมวด (จัดการคิว / ภาพรวมคิวสด / ตั้งค่าระบบ)
@@ -819,21 +988,23 @@ function bindAdminEvents() {
   document.getElementById("btn-reset-today").addEventListener("click", () => {
     openConfirmActionModal(
       "ยืนยันการรีเซ็ตคิวทั้งหมดของวันนี้",
-      "ข้อมูลการจองและหมายเลขคิวทั้งหมดทุกประเภทบริการของวันนี้จะถูกล้างและเริ่มนับ 0 ใหม่ (แนะนำให้ส่งออก Excel เก็บไว้ก่อน)",
+      "ข้อมูลการจองและหมายเลขคิวทั้งหมดทุกประเภทบริการของวันนี้จะถูกล้างและเริ่มนับ 0 ใหม่ พร้อมปรับสถานะเป็นปิดรับจองออนไลน์ชั่วคราว (แนะนำให้ส่งออก Excel เก็บไว้ก่อน)",
       "ยืนยันรีเซ็ตคิวทั้งหมด",
       true,
       async () => {
         const emptyBoard = {
           ...createEmptyPublicBoard(),
+          booking_status_updated_at: Date.now(),
           reset_all_at: Date.now()
         };
+        adminState.lastSyncedCloseReason = null;
         await set(ref(database, `public_board/${adminState.todayKey}`), emptyBoard);
         await set(ref(database, `private_bookings/${adminState.todayKey}`), null);
         await set(ref(database, `phone_lookup/${adminState.todayKey}`), null);
         await set(ref(database, `push_tokens/${adminState.todayKey}`), null);
         localStorage.removeItem(`dsd_ticket_${adminState.todayKey}`);
         localStorage.removeItem(`dsd_tickets_${adminState.todayKey}`);
-        showToast("รีเซ็ตล้างคิววันนี้ทั้งหมดเรียบร้อยแล้ว");
+        showToast("รีเซ็ตล้างคิววันนี้ทั้งหมดเรียบร้อยแล้ว (สถานะรับจองออนไลน์ถูกปิดไว้ชั่วคราว)");
       }
     );
   });
@@ -848,6 +1019,8 @@ function bootstrapAdminApp() {
   preloadThaiFemaleVoice();
   updateHeaderDateTime();
   populateWalkinQueueTypeSelect();
+  populateBookingCloseReasonSelect();
+  renderBookingGateControl();
   bindAdminEvents();
 
   onAuthStateChanged(auth, async (user) => {
