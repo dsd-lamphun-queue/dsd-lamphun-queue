@@ -226,6 +226,7 @@ export async function callNextWaitingQueue(todayKey, queueTypeKey, adminBookings
       const finishUpdates = {};
       currentlyServing.forEach((item) => {
         finishUpdates[`private_bookings/${todayKey}/${item.booking_id}/status`] = "completed";
+        finishUpdates[`public_board/${todayKey}/completed_orders/${queueTypeKey}/${item.order_number}`] = true;
       });
       finishUpdates[`public_board/${todayKey}/serving_code/${queueTypeKey}`] = "-";
       await update(ref(database), finishUpdates);
@@ -241,6 +242,7 @@ export async function callNextWaitingQueue(todayKey, queueTypeKey, adminBookings
 
   currentlyServing.forEach((prevItem) => {
     updates[`private_bookings/${todayKey}/${prevItem.booking_id}/status`] = "completed";
+    updates[`public_board/${todayKey}/completed_orders/${queueTypeKey}/${prevItem.order_number}`] = true;
   });
 
   updates[`private_bookings/${todayKey}/${nextBooking.booking_id}/status`] = "serving";
@@ -280,11 +282,14 @@ export async function resetQueueTypeForToday(todayKey, queueTypeKey) {
     get(ref(database, `private_bookings/${todayKey}`))
   ]);
 
+  const now = Date.now();
   const updates = {
     [`public_board/${todayKey}/counters/${queueTypeKey}`]: 0,
     [`public_board/${todayKey}/serving/${queueTypeKey}`]: 0,
     [`public_board/${todayKey}/serving_code/${queueTypeKey}`]: "-",
     [`public_board/${todayKey}/last_call_at/${queueTypeKey}`]: null,
+    [`public_board/${todayKey}/completed_orders/${queueTypeKey}`]: null,
+    [`public_board/${todayKey}/reset_at/${queueTypeKey}`]: now,
     [`push_tokens/${todayKey}/${queueTypeKey}`]: null
   };
 
