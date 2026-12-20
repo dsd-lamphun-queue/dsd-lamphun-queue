@@ -202,6 +202,12 @@
             <tbody id="admin-queue-tbody"></tbody>
           </table>
         </div>
+
+        <!-- แถบรีเซ็ตคิวเฉพาะประเภทที่กำลังเปิดอยู่ -->
+        <div style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--slate-200); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+          <span style="font-size: 13px; color: var(--slate-500);">ล้างคิวเฉพาะแท็บที่เลือก (ไม่กระทบคิวของบริการประเภทอื่น)</span>
+          <button id="btn-reset-active-type" class="btn btn-ghost-danger btn-sm">รีเซ็ตคิวเฉพาะประเภทนี้</button>
+        </div>
       </div>
 
       <!-- การจัดการบัญชีเจ้าหน้าที่ -->
@@ -259,8 +265,8 @@
         </div>
 
         <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--slate-200); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-          <span style="font-size: 13px; color: var(--slate-500);">แนะนำให้ส่งออกรายงาน Excel ก่อนล้างคิวประจำวัน</span>
-          <button id="btn-reset-today" class="btn btn-ghost-danger btn-sm">รีเซ็ตคิววันนี้ทั้งหมด (เริ่มนับ 0 ใหม่)</button>
+          <span style="font-size: 13px; color: var(--slate-500);">แนะนำให้ส่งออกรายงาน Excel ก่อนล้างคิวประจำวัน (ปกติระบบจะเริ่มนับใหม่เองทุกวันอัตโนมัติ)</span>
+          <button id="btn-reset-today" class="btn btn-ghost-danger btn-sm">รีเซ็ตคิววันนี้ทั้งหมด (ทุกประเภท)</button>
         </div>
       </div>
     </section>
