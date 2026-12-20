@@ -1,11 +1,140 @@
 /* ============================================================================
- * ADMIN STYLES - MODERN DSD BLUE & GOLD THEME
- * (คงชื่อคลาสเดิมทั้งหมด ไม่ต้องแก้ไข admin.html หรือ js/admin.js)
+ * ADMIN STYLES - MODERN DSD BLUE & GOLD + TOP WORKSPACE NAVIGATION
  * ========================================================================== */
 
 .admin-login-shell {
   max-width: 440px;
   margin: 28px auto;
+}
+
+/* ================= Admin Command Bar (User + Quick Tools + 3 Workspace Tabs) ================= */
+.admin-command-bar {
+  background: var(--white);
+  border: 1px solid var(--slate-100);
+  border-radius: var(--radius-xl);
+  padding: 16px 20px;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.admin-command-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.admin-user-summary {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.admin-user-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--dsd-50);
+  border: 1px solid var(--dsd-100);
+  color: var(--dsd-700);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.admin-user-caption {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--slate-400);
+  line-height: 1.2;
+}
+.admin-user-email {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--dsd-900);
+  word-break: break-word;
+}
+.admin-quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ================= Top 3-Tab Workspace Navigation (PC & Mobile) ================= */
+.admin-workspace-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 16px;
+  background: rgba(241, 245, 249, 0.96);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  width: fit-content;
+  max-width: 100%;
+}
+.workspace-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 18px;
+  border-radius: 12px;
+  border: none;
+  background: transparent;
+  color: var(--slate-600);
+  font-family: 'Prompt', sans-serif;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.18s ease;
+}
+.workspace-tab-btn:hover:not(.is-active) {
+  color: var(--dsd-700);
+  background: rgba(255, 255, 255, 0.65);
+}
+.workspace-tab-btn.is-active {
+  background: var(--white);
+  color: var(--dsd-700);
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+.workspace-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 21px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--dsd-100);
+  color: var(--dsd-800);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.workspace-tab-badge.has-waiting {
+  background: var(--dsd-gold-100);
+  color: #92400e;
+}
+
+.workspace-panel {
+  animation: adminFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes adminFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ทำให้การ์ดภาพรวมคิวสดกดเพื่อกระโดดไปแท็บจัดการคิวได้ */
+#admin-panel-live .live-box {
+  cursor: pointer;
+}
+#admin-panel-live .live-box:hover {
+  border-color: var(--dsd-300);
 }
 
 /* ================= Admin Dashboard KPI ================= */
@@ -16,23 +145,22 @@
   margin-bottom: 18px;
 }
 @media (max-width: 680px) {
-  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
 }
 .kpi-card {
-  background: var(--white);
+  background: var(--slate-50);
   border: 1px solid var(--slate-100);
   border-radius: var(--radius-lg);
-  padding: 16px 18px;
-  box-shadow: var(--shadow-sm);
+  padding: 14px 16px;
 }
 .kpi-label {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--slate-500);
 }
 .kpi-value {
   font-family: 'Prompt', sans-serif;
-  font-size: 30px;
+  font-size: 28px;
   font-weight: 800;
   color: var(--dsd-900);
   margin-top: 2px;
@@ -52,7 +180,7 @@
 .kpi-card.kpi-serve .kpi-label { color: #047857; }
 .kpi-card.kpi-serve .kpi-value { color: var(--emerald-600); }
 
-/* ================= Tabs & Toolbar ================= */
+/* ================= Service Tabs & Toolbar ================= */
 .tabs {
   display: flex;
   gap: 6px;
@@ -64,14 +192,14 @@
   margin-bottom: 16px;
 }
 .tab-btn {
-  padding: 8px 14px;
+  padding: 8px 13px;
   border-radius: 12px;
   border: none;
   background: transparent;
   color: var(--slate-600);
   font-family: 'Prompt', sans-serif;
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -85,6 +213,7 @@
 .tab-btn.active {
   background: var(--dsd-700);
   color: var(--white);
+  font-weight: 700;
   box-shadow: 0 3px 10px rgba(1, 88, 159, 0.25);
 }
 .tab-badge {
@@ -124,7 +253,7 @@
   border-radius: 12px;
   font-family: inherit;
   font-size: 13.5px;
-  min-width: 220px;
+  min-width: 210px;
   background: var(--white);
   color: var(--slate-900);
   transition: border-color 0.15s, box-shadow 0.15s;
@@ -134,8 +263,36 @@
   border-color: var(--dsd-500);
   box-shadow: 0 0 0 3px rgba(12, 142, 230, 0.16);
 }
+.avg-wait-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.avg-wait-group label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--slate-700);
+  white-space: nowrap;
+}
+.avg-wait-select {
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--slate-200);
+  background: var(--white);
+  color: var(--dsd-900);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.avg-wait-select:focus {
+  outline: none;
+  border-color: var(--dsd-500);
+  box-shadow: 0 0 0 3px rgba(12, 142, 230, 0.16);
+}
 
-/* ================= Tables ================= */
+/* ================= Tables & Queue Footer ================= */
 .table-wrap {
   overflow-x: auto;
   border: 1px solid var(--slate-100);
@@ -159,11 +316,77 @@ th {
 }
 tbody tr:last-child td { border-bottom: none; }
 tbody tr:hover { background: rgba(240, 247, 255, 0.55); }
-tr.row-serving { background: rgba(236, 253, 245, 0.65); }
+tr.row-serving { background: rgba(236, 253, 245, 0.72); }
 
-@media (max-width: 560px) {
+.queue-footer-strip {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--slate-200);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.queue-footer-note {
+  font-size: 12.5px;
+  color: var(--slate-500);
+}
+
+/* ================= Settings Panel: Collapsible Form & Danger Zone ================= */
+.collapsible-form-box {
+  background: var(--dsd-50);
+  border: 1px solid var(--dsd-100);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  margin-bottom: 16px;
+  animation: adminFadeIn 0.2s ease;
+}
+
+.danger-zone-card {
+  border-color: #fecdd3;
+  background: linear-gradient(180deg, var(--white) 0%, #fff8f9 100%);
+}
+.danger-zone-icon {
+  background: var(--rose-100);
+  border-color: #fecdd3;
+  color: var(--rose-600);
+}
+.danger-zone-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.danger-zone-heading {
+  font-family: 'Prompt', sans-serif;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--slate-900);
+}
+.danger-zone-desc {
+  font-size: 12.5px;
+  color: var(--slate-500);
+  margin-top: 2px;
+}
+
+/* ================= Responsive Mobile & Tablet ================= */
+@media (max-width: 720px) {
+  .admin-command-bar { padding: 14px 14px; border-radius: 20px; }
+  .admin-workspace-nav {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .workspace-tab-btn {
+    padding: 9px 6px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .workspace-tab-btn svg { width: 14px; height: 14px; }
   .toolbar-right { margin-left: 0; width: 100%; }
-  .search-input { width: 100%; }
+  .search-input { width: 100%; min-width: 0; }
 }
 
 /* ================= Print Poster (ป้าย QR Code A4) ================= */
