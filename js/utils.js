@@ -4,6 +4,50 @@
 
 import { QUEUE_TYPES, NEAR_QUEUE_THRESHOLD } from "./config.js";
 
+export const BOOKING_CLOSE_REASONS = {
+  outside_hours: {
+    key: "outside_hours",
+    adminLabel: "นอกวันและเวลาราชการ",
+    badge: "นอกวันและเวลาราชการ",
+    title: "ขณะนี้ปิดระบบรับลงทะเบียนคิวออนไลน์",
+    description:
+      "สำนักงานเปิดรับลงทะเบียนบัตรคิวออนไลน์เฉพาะในวันและเวลาราชการ (วันจันทร์–วันศุกร์ เวลา 08.30–16.30 น. เว้นวันหยุดราชการ) ขออภัยในความไม่สะดวก"
+  },
+  lunch_break: {
+    key: "lunch_break",
+    adminLabel: "พักให้บริการช่วงกลางวัน (12.00–13.00 น.)",
+    badge: "พักให้บริการช่วงกลางวัน",
+    title: "ปิดรับลงทะเบียนคิวออนไลน์ชั่วคราว (ช่วงพักกลางวัน)",
+    description:
+      "เจ้าหน้าที่จะเปิดรับลงทะเบียนบัตรคิวออนไลน์อีกครั้งในรอบบ่าย เวลา 13.00 น. ขออภัยในความไม่สะดวก"
+  },
+  temporary_pause: {
+    key: "temporary_pause",
+    adminLabel: "ปิดรับจองชั่วคราว",
+    badge: "ปิดรับจองชั่วคราว",
+    title: "ขณะนี้ปิดรับลงทะเบียนคิวออนไลน์ชั่วคราว",
+    description:
+      "ขออภัยในความไม่สะดวก กรุณารอเจ้าหน้าที่เปิดระบบอีกครั้ง หรือติดต่อสอบถามได้ที่จุดประชาสัมพันธ์เคาน์เตอร์บริการ"
+  },
+  end_of_day: {
+    key: "end_of_day",
+    adminLabel: "ปิดรับคิวประจำวันนี้แล้ว",
+    badge: "ปิดรับคิวประจำวันแล้ว",
+    title: "ปิดรับลงทะเบียนบัตรคิวออนไลน์ประจำวันนี้แล้ว",
+    description:
+      "สำหรับผู้รับบริการที่มีบัตรคิวอยู่แล้ว ท่านยังสามารถตรวจสอบสถานะคิวและรับการแจ้งเตือนได้ตามปกติจนกว่าจะเสร็จสิ้นการให้บริการ"
+  }
+};
+
+export function isOnlineBookingOpen(board) {
+  return board?.booking_open === true;
+}
+
+export function getBookingCloseMeta(board) {
+  const reasonKey = board?.booking_close_reason;
+  return BOOKING_CLOSE_REASONS[reasonKey] || BOOKING_CLOSE_REASONS.outside_hours;
+}
+
 export function getAppBaseUrl() {
   return new URL("./", window.location.href).href;
 }
@@ -37,6 +81,7 @@ export function formatThaiClockNow(withSeconds = false) {
 
 /**
  * สร้างโครงสร้างกระดานคิวเริ่มต้นแบบอัตโนมัติตาม QUEUE_TYPES ใน config.js
+ * ค่าเริ่มต้นของวันใหม่จะปิดรับจองออนไลน์รอเจ้าหน้าที่กดเปิดเสมอ
  */
 export function createEmptyPublicBoard() {
   const counters = {};
@@ -52,7 +97,14 @@ export function createEmptyPublicBoard() {
     avg_wait_minutes[type.key] = type.defaultAvgMinutes;
   });
 
-  return { counters, serving, serving_code, avg_wait_minutes };
+  return {
+    counters,
+    serving,
+    serving_code,
+    avg_wait_minutes,
+    booking_open: false,
+    booking_close_reason: "outside_hours"
+  };
 }
 
 export function formatQueueCode(queueTypeKey, orderNumber) {
