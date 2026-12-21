@@ -130,6 +130,21 @@ export const QUEUE_TYPES = {
     counterName: "ช่องบริการ พ.ร.บ.ส่งเสริมฯ",
     excelSheetName: "พรบ_ส่งเสริมฝีมือ",
     isGoldTheme: false
+  },
+  other: {
+    key: "other",
+    label: "อื่น ๆ",
+    shortLabel: "อื่น ๆ",
+    description: "รหัสคิว H01–H30 • ติดต่อสอบถามและบริการอื่น ๆ",
+    quotaLabel: "โควตา",
+    prefix: "H",
+    quotaKey: "other",
+    maxDailyQuota: 30,
+    sessionLabel: "ตลอดวัน",
+    defaultAvgMinutes: 10,
+    counterName: "ช่องบริการทั่วไป", // ปรับชื่อช่องบริการที่ต้องการให้ประกาศเสียงได้ตรงนี้
+    excelSheetName: "อื่น ๆ",
+    isGoldTheme: false
   }
 };
 
