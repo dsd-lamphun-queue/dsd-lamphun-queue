@@ -240,6 +240,7 @@
 /* ================= Booking Form Card ================= */
 .booking-card {
   animation: fadeSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  scroll-margin-top: 90px;
 }
 .step-header-row {
   display: flex;
@@ -804,24 +805,6 @@
   100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
 }
 
-/* ================= Responsive Mobile ================= */
-@media (max-width: 820px) {
-  .header-mobile-right { display: flex; }
-  .header-actions { width: 100%; justify-content: space-between; }
-  .header-actions .btn-header-desktop { display: none; }
-  .citizen-nav-switcher { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
-  .nav-pill-btn { padding: 8px 10px; font-size: 12.5px; }
-  .hero-inner { flex-direction: column; align-items: stretch; }
-  .hero-actions { width: 100%; }
-}
-
-@media (max-width: 640px) {
-  .citizen-hero { padding: 20px 18px; border-radius: 22px; }
-  .hero-title { font-size: 21px; }
-  .service-grid { grid-template-columns: 1fr; }
-  .ticket-code-big { font-size: 58px; }
-  .ticket-actions-row { grid-template-columns: 1fr; }
-}
 /* ================= Online Booking Closed Banner (Citizen) ================= */
 .hero-badge.is-closed {
   background: rgba(254, 243, 199, 0.22);
@@ -884,4 +867,186 @@
   justify-content: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+/* ================= 2-Step Booking Wizard (Mobile-Friendly) ================= */
+.booking-wizard-stepper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 16px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--slate-100);
+}
+.wizard-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--slate-200);
+  background: var(--slate-50);
+  color: var(--slate-500);
+  font-family: 'Prompt', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: all 0.18s ease;
+}
+button.wizard-step-pill {
+  cursor: pointer;
+}
+.wizard-step-pill .step-num {
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+  background: var(--slate-200);
+  color: var(--slate-600);
+}
+.wizard-step-pill.is-active {
+  background: var(--dsd-50);
+  border-color: var(--dsd-300);
+  color: var(--dsd-800);
+  font-weight: 700;
+}
+.wizard-step-pill.is-active .step-num {
+  background: var(--dsd-600);
+  color: var(--white);
+}
+.wizard-step-pill.is-done {
+  background: var(--emerald-50);
+  border-color: var(--emerald-500);
+  color: #065f46;
+}
+.wizard-step-pill.is-done .step-num {
+  background: var(--emerald-600);
+  color: var(--white);
+}
+.wizard-step-connector {
+  flex: 1;
+  height: 2px;
+  min-width: 16px;
+  background: var(--slate-200);
+  border-radius: 999px;
+}
+.booking-step-pane {
+  animation: fadeSlideIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ปุ่มลูกศรบอกใบ้ว่าแตะเพื่อไปขั้นตอนถัดไปได้ */
+.service-go-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--dsd-50);
+  color: var(--dsd-600);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+.service-option:hover:not(.is-full) .service-go-badge {
+  background: var(--dsd-600);
+  color: var(--white);
+  transform: translateX(2px);
+}
+
+/* กล่องสรุปบริการที่เลือกในขั้นตอนที่ 2 */
+.selected-service-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  border-radius: var(--radius-lg);
+  background: rgba(240, 247, 255, 0.9);
+  border: 1.5px solid var(--dsd-300);
+}
+.selected-service-summary .service-icon-box {
+  background: var(--dsd-600);
+  border-color: transparent;
+  color: var(--white);
+}
+.selected-service-summary.is-gold {
+  background: rgba(255, 251, 235, 0.95);
+  border-color: var(--dsd-gold-400);
+}
+.selected-service-summary.is-gold .service-icon-box {
+  background: var(--dsd-gold-500);
+  color: var(--white);
+}
+.selected-service-summary.is-full {
+  background: rgba(255, 241, 242, 0.8);
+  border-color: #fda4af;
+}
+.selected-service-summary.is-full .service-icon-box {
+  background: var(--rose-600);
+  color: var(--white);
+}
+.selected-service-body {
+  flex: 1;
+  min-width: 0;
+}
+.selected-service-kicker {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--dsd-700);
+}
+.selected-service-summary.is-gold .selected-service-kicker {
+  color: #b45309;
+}
+.selected-service-name {
+  font-family: 'Prompt', sans-serif;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--dsd-900);
+  line-height: 1.35;
+  margin-top: 1px;
+}
+.selected-service-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--slate-600);
+}
+.selected-service-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ================= Responsive Mobile ================= */
+@media (max-width: 820px) {
+  .header-mobile-right { display: flex; }
+  .header-actions { width: 100%; justify-content: space-between; }
+  .header-actions .btn-header-desktop { display: none; }
+  .citizen-nav-switcher { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  .nav-pill-btn { padding: 8px 10px; font-size: 12.5px; }
+  .hero-inner { flex-direction: column; align-items: stretch; }
+  .hero-actions { width: 100%; }
+  .booking-card { scroll-margin-top: 132px; }
+}
+
+@media (max-width: 640px) {
+  .citizen-hero { padding: 20px 18px; border-radius: 22px; }
+  .hero-title { font-size: 21px; }
+  .service-grid { grid-template-columns: 1fr; }
+  .ticket-code-big { font-size: 58px; }
+  .ticket-actions-row { grid-template-columns: 1fr; }
+  .booking-wizard-stepper { gap: 6px; padding-bottom: 12px; margin-bottom: 14px; }
+  .wizard-step-pill { font-size: 12px; padding: 5px 10px 5px 6px; }
+  .service-option { padding: 13px 14px; }
+  .selected-service-summary { align-items: flex-start; padding: 13px 14px; }
+  .selected-service-name { font-size: 14.5px; }
 }
