@@ -1,6 +1,6 @@
 /* ============================================================================
  * CITIZEN PAGE CONTROLLER (index.html)
- * MODERN UI + 2-TAB NAVIGATION + COLLAPSIBLE LIVE BOARD + BOOKING GATE + PUSH
+ * 2-STEP BOOKING WIZARD + 2-TAB NAV + COLLAPSIBLE LIVE BOARD + BOOKING GATE + PUSH
  * ========================================================================== */
 
 import {
@@ -73,6 +73,8 @@ function getServiceIconSvg(queueTypeKey) {
 const citizenState = {
   todayKey: getTodayDateKey(),
   selectedBookingType: DEFAULT_QUEUE_TYPE_KEY,
+  bookingStep: 1, // 1 = เลือกประเภทบริการ | 2 = กรอกข้อมูลผู้รับบริการ
+  hasPickedService: false,
   publicBoard: createEmptyPublicBoard(),
   hasLoadedBoard: false,
   activeView: "booking", // "booking" | "ticket"
@@ -85,6 +87,81 @@ const citizenState = {
   lastTurnSpeechText: "",
   deferredInstallPrompt: null
 };
+
+/* ============================================================================
+ * 2-STEP BOOKING WIZARD HELPERS
+ * ========================================================================== */
+
+function renderSelectedServiceSummary() {
+  const summaryEl = document.getElementById("selected-service-summary");
+  const iconEl = document.getElementById("selected-service-icon");
+  const nameEl = document.getElementById("selected-service-name");
+  const metaEl = document.getElementById("selected-service-meta");
+  if (!summaryEl || !nameEl || !metaEl) return;
+
+  const type = QUEUE_TYPES[citizenState.selectedBookingType];
+  if (!type) return;
+
+  const board = citizenState.publicBoard;
+  const issuedCount = board.counters?.[type.key] ?? 0;
+  const waitingNow = Math.max(0, issuedCount - (board.serving?.[type.key] ?? 0));
+  const quotaUsed = board.counters?.[type.quotaKey] ?? 0;
+  const isFull = quotaUsed >= type.maxDailyQuota;
+
+  summaryEl.classList.toggle("is-gold", Boolean(type.isGoldTheme) && !isFull);
+  summaryEl.classList.toggle("is-full", isFull);
+
+  if (iconEl) iconEl.innerHTML = getServiceIconSvg(type.key);
+  nameEl.textContent = type.label || type.shortLabel;
+  metaEl.innerHTML = `
+    <span>${escapeHtml(type.quotaLabel || "โควตา")} ${quotaUsed}/${type.maxDailyQuota}</span>
+    <span class="service-wait-chip ${waitingNow > 0 ? "has-wait" : ""}">รอ ${waitingNow} คิว</span>
+    <span class="status-chip ${isFull ? "chip-full" : "chip-open"}">${isFull ? "เต็มแล้ว" : "ว่าง"}</span>
+  `;
+}
+
+function renderBookingStepUI() {
+  const step1Pane = document.getElementById("booking-step-1");
+  const step2Pane = document.getElementById("booking-step-2");
+  const pill1 = document.getElementById("wizard-step-pill-1");
+  const pill2 = document.getElementById("wizard-step-pill-2");
+
+  const isStep2 = citizenState.bookingStep === 2;
+
+  step1Pane?.classList.toggle("hidden", isStep2);
+  step2Pane?.classList.toggle("hidden", !isStep2);
+
+  if (pill1) {
+    pill1.classList.toggle("is-active", !isStep2);
+    pill1.classList.toggle("is-done", isStep2);
+    pill1.setAttribute("aria-current", !isStep2 ? "step" : "false");
+  }
+  if (pill2) {
+    pill2.classList.toggle("is-active", isStep2);
+    pill2.setAttribute("aria-current", isStep2 ? "step" : "false");
+  }
+
+  renderSelectedServiceSummary();
+  updateSubmitButtonState();
+}
+
+function setBookingStep(step, shouldScroll = false) {
+  citizenState.bookingStep = step === 2 ? 2 : 1;
+  renderBookingStepUI();
+  if (shouldScroll) {
+    const formCard = document.getElementById("booking-form-card");
+    if (formCard) {
+      formCard.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+}
+
+function resetBookingWizardToStep1() {
+  citizenState.bookingStep = 1;
+  citizenState.hasPickedService = false;
+  renderServiceSelector();
+  renderBookingStepUI();
+}
 
 /* ============================================================================
  * NAVIGATION & COLLAPSIBLE LIVE BOARD HELPERS
@@ -208,6 +285,7 @@ function pruneInactiveTicketsFromBoard(board) {
     resetRenderedTicketQrCache();
     if (remaining.length === 0) {
       citizenState.activeView = "booking";
+      resetBookingWizardToStep1();
     }
   } else if (!citizenState.myTicket && remaining.length > 0) {
     citizenState.myTicket = remaining[0];
@@ -458,6 +536,7 @@ function renderLiveBoard() {
   }
 
   renderServiceSelector();
+  renderSelectedServiceSummary();
   renderOnlineBookingAvailability();
 }
 
@@ -473,10 +552,32 @@ function renderServiceSelector() {
       const waitingNow = Math.max(0, issuedCount - (board.serving?.[type.key] ?? 0));
       const quotaUsed = board.counters?.[type.quotaKey] ?? 0;
       const isFull = quotaUsed >= type.maxDailyQuota;
-      const isActive = citizenState.selectedBookingType === type.key;
+      const isActive =
+        citizenState.hasPickedService && citizenState.selectedBookingType === type.key;
+
+      let cornerBadgeHtml = "";
+      if (isActive && !isFull) {
+        cornerBadgeHtml = `
+          <span class="service-check-badge" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+        `;
+      } else if (!isFull) {
+        cornerBadgeHtml = `
+          <span class="service-go-badge" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </span>
+        `;
+      }
 
       return `
-        <div class="service-option ${isActive ? "active" : ""} ${isFull ? "is-full" : ""} ${type.isGoldTheme ? "is-gold" : ""}" data-queue-type="${escapeHtml(type.key)}">
+        <div
+          class="service-option ${isActive ? "active" : ""} ${isFull ? "is-full" : ""} ${type.isGoldTheme ? "is-gold" : ""}"
+          data-queue-type="${escapeHtml(type.key)}"
+          role="button"
+          tabindex="${isFull ? "-1" : "0"}"
+          aria-disabled="${isFull ? "true" : "false"}"
+        >
           <div class="service-icon-box" aria-hidden="true">${getServiceIconSvg(type.key)}</div>
           <div class="service-content">
             <div class="service-name">${escapeHtml(type.label || type.shortLabel)}</div>
@@ -489,11 +590,7 @@ function renderServiceSelector() {
               <span class="status-chip ${isFull ? "chip-full" : "chip-open"}">${isFull ? "เต็มแล้ว" : "ว่าง"}</span>
             </div>
           </div>
-          ${isActive ? `
-            <span class="service-check-badge" aria-hidden="true">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-            </span>
-          ` : ""}
+          ${cornerBadgeHtml}
         </div>
       `;
     })
@@ -893,6 +990,18 @@ function restoreMyTicketFromStorage() {
  * EVENT LISTENERS & BOOTSTRAP
  * ========================================================================== */
 
+function handleSelectServiceCard(queueType) {
+  if (!QUEUE_TYPES[queueType]) return;
+  if (isQuotaFullForType(queueType, citizenState.publicBoard)) {
+    showToast("โควตาบริการประเภทนี้เต็มแล้วสำหรับวันนี้ กรุณาเลือกบริการอื่น");
+    return;
+  }
+  citizenState.selectedBookingType = queueType;
+  citizenState.hasPickedService = true;
+  renderServiceSelector();
+  setBookingStep(2, true);
+}
+
 function bindCitizenEvents() {
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
@@ -941,10 +1050,21 @@ function bindCitizenEvents() {
 
   // ปุ่มในหน้า Empty State และกล่องแจ้งปิดระบบ
   document.getElementById("btn-empty-go-booking")?.addEventListener("click", () => {
+    resetBookingWizardToStep1();
     switchActiveView("booking", true);
   });
   document.getElementById("btn-empty-open-lookup")?.addEventListener("click", openLookupModal);
   document.getElementById("btn-closed-open-lookup")?.addEventListener("click", openLookupModal);
+
+  // ปุ่มย้อนกลับจากขั้นตอนที่ 2 -> ขั้นตอนที่ 1 (เลือกบริการใหม่)
+  document.getElementById("btn-back-to-step-1")?.addEventListener("click", () => {
+    setBookingStep(1, true);
+  });
+  document.getElementById("wizard-step-pill-1")?.addEventListener("click", () => {
+    if (citizenState.bookingStep === 2) {
+      setBookingStep(1, true);
+    }
+  });
 
   // สลับดูบัตรคิวเมื่อมีหลายคิว
   document.getElementById("my-tickets-switcher")?.addEventListener("click", (event) => {
@@ -974,11 +1094,18 @@ function bindCitizenEvents() {
     });
   });
 
-  document.getElementById("service-selector").addEventListener("click", (event) => {
+  const serviceSelectorEl = document.getElementById("service-selector");
+  serviceSelectorEl?.addEventListener("click", (event) => {
     const card = event.target.closest(".service-option[data-queue-type]");
     if (!card) return;
-    citizenState.selectedBookingType = card.dataset.queueType;
-    renderServiceSelector();
+    handleSelectServiceCard(card.dataset.queueType);
+  });
+  serviceSelectorEl?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const card = event.target.closest(".service-option[data-queue-type]");
+    if (!card) return;
+    event.preventDefault();
+    handleSelectServiceCard(card.dataset.queueType);
   });
 
   document.getElementById("citizen-booking-form").addEventListener("submit", async (event) => {
@@ -1014,6 +1141,7 @@ function bindCitizenEvents() {
         payload,
         false
       );
+      resetBookingWizardToStep1();
       upsertTicketsLocally(booking, booking, { scrollToTicket: true });
       event.target.reset();
       showToast(`ลงทะเบียนสำเร็จ ท่านได้รับหมายเลขคิว ${booking.queue_code}`);
@@ -1029,6 +1157,7 @@ function bindCitizenEvents() {
         if (inactiveReason === "completed") {
           showToast(`คิว ${error.existingTicket.queue_code} ของท่านเสร็จสิ้นการรับบริการแล้วในวันนี้`);
         } else {
+          resetBookingWizardToStep1();
           upsertTicketsLocally(error.existingTicket, error.existingTicket, { scrollToTicket: true });
           event.target.reset();
           showToast(error.message);
@@ -1072,8 +1201,9 @@ function bindCitizenEvents() {
   });
   document.getElementById("btn-turn-alert-ack").addEventListener("click", closeAllModals);
 
-  // ปุ่มจองคิวเพิ่ม -> สลับไปแท็บจองคิวได้ทันที (บัตรคิวเดิมยังคงอยู่ครบ)
+  // ปุ่มจองคิวเพิ่ม -> สลับไปแท็บจองคิวและเริ่มที่ขั้นตอนที่ 1 (บัตรคิวเดิมยังคงอยู่ครบ)
   document.getElementById("btn-book-another").addEventListener("click", () => {
+    resetBookingWizardToStep1();
     switchActiveView("booking", true);
     showToast("เลือกบริการที่ต้องการจองเพิ่มได้เลย บัตรคิวเดิมยังอยู่ในแท็บ 'บัตรคิวของฉัน'");
   });
@@ -1171,6 +1301,7 @@ function bootstrapCitizenApp() {
   updateHeaderDateTime();
   restoreMyTicketFromStorage();
   renderLiveBoard();
+  renderBookingStepUI();
   renderCitizenTicket();
   bindCitizenEvents();
 
