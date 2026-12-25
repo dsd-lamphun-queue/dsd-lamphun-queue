@@ -19,62 +19,30 @@ export const FCM_VAPID_KEY = "BFGnW-yO1XgnYB5JaPEKNiHVYBFe6TMnJ-Fr0hhOvuLSfu0Hcu
 export const PUSH_API_ENDPOINT = "/api/send-push";
 
 /**
- * ตั้งค่าประเภทบริการทั้งหมด
+ * ตั้งค่าประเภทบริการทั้งหมด (เรียงลำดับการแสดงผล 1–8 ตามที่กำหนด)
  * - แก้ชื่อแสดงผลได้ที่ label, shortLabel, description, counterName, excelSheetName
  * - คงชื่อ key และ quotaKey เดิมไว้เพื่อให้ตรงกับ Firebase Realtime Database Rules
  */
 export const QUEUE_TYPES = {
   general: {
     key: "general",
-    label: "งานฝึกอบรม",
-    shortLabel: "งานฝึกอบรม",
-    description: "รหัสคิว A01–A30 • ตลอดวันทำการ",
+    label: "สมัครฝึกอบรม",
+    shortLabel: "สมัครฝึกอบรม",
+    description: "รหัสคิว A01–A30 • หลักสูตรฝึกอาชีพและยกระดับฝีมือ",
     quotaLabel: "โควตา",
     prefix: "A",
     quotaKey: "general",
     maxDailyQuota: 30,
     sessionLabel: "ตลอดวัน",
     defaultAvgMinutes: 10,
-    counterName: "ช่องบริการงานฝึกอบรม",
-    excelSheetName: "งานฝึกอบรม",
+    counterName: "ช่องบริการสมัครฝึกอบรม",
+    excelSheetName: "สมัครฝึกอบรม",
     isGoldTheme: false
   },
-  interview_morning: {
-    key: "interview_morning",
-    label: "ประเมินความรู้ความสามารถ (ช่วงเช้า 08:30–12:00)",
-    shortLabel: "ประเมินความรู้ความสามารถ (ช่วงเช้า)",
-    description: "เวลา 08:30–12:00 น. • รหัส BM",
-    quotaLabel: "รวมประเมินฯ",
-    prefix: "BM",
-    quotaKey: "interview_total",
-    maxDailyQuota: 20,
-    sessionLabel: "ช่วงเช้า",
-    defaultAvgMinutes: 15,
-    counterName: "ห้องประเมินความรู้ความสามารถ ช่วงเช้า",
-    excelSheetName: "ประเมินความรู้ฯ_ช่วงเช้า",
-    isGoldTheme: true
-  },
-  interview_afternoon: {
-    key: "interview_afternoon",
-    label: "ประเมินความรู้ความสามารถ (ช่วงบ่าย 13:00–16:30)",
-    shortLabel: "ประเมินความรู้ความสามารถ (ช่วงบ่าย)",
-    description: "เวลา 13:00–16:30 น. • รหัส BA",
-    quotaLabel: "รวมประเมินฯ",
-    prefix: "BA",
-    quotaKey: "interview_total",
-    maxDailyQuota: 20,
-    sessionLabel: "ช่วงบ่าย",
-    defaultAvgMinutes: 15,
-    counterName: "ห้องประเมินความรู้ความสามารถ ช่วงบ่าย",
-    excelSheetName: "ประเมินความรู้ฯ_ช่วงบ่าย",
-    isGoldTheme: true
-  },
-
-  /* ---------- ประเภทบริการอื่น ๆ (หากไม่ใช้รายการไหนสามารถลบบล็อกนั้นออกได้) ---------- */
   skill_test: {
     key: "skill_test",
-    label: "ทดสอบมาตรฐานฝีมือแรงงาน",
-    shortLabel: "ทดสอบมาตรฐานฝีมือ",
+    label: "สมัครทดสอบมาตรฐานฝีมือแรงงาน",
+    shortLabel: "สมัครทดสอบมาตรฐานฝีมือ",
     description: "รหัสคิว C01–C30 • สมัครและตรวจสอบผลทดสอบ",
     quotaLabel: "โควตา",
     prefix: "C",
@@ -82,44 +50,74 @@ export const QUEUE_TYPES = {
     maxDailyQuota: 30,
     sessionLabel: "ตลอดวัน",
     defaultAvgMinutes: 15,
-    counterName: "ช่องบริการทดสอบมาตรฐานฝีมือฯ",
-    excelSheetName: "ทดสอบมาตรฐานฝีมือ",
+    counterName: "ช่องบริการสมัครทดสอบมาตรฐานฝีมือฯ",
+    excelSheetName: "สมัครทดสอบมาตรฐานฝีมือ",
     isGoldTheme: false
+  },
+  training: {
+    key: "training",
+    label: "สมัครประเมินความรู้ความสามารถ",
+    shortLabel: "สมัครประเมินความรู้ฯ",
+    description: "รหัสคิว E01–E30 • ยื่นคำขอสมัครประเมินความรู้ความสามารถ",
+    quotaLabel: "โควตา",
+    prefix: "E",
+    quotaKey: "training",
+    maxDailyQuota: 30,
+    sessionLabel: "ตลอดวัน",
+    defaultAvgMinutes: 15,
+    counterName: "ช่องบริการสมัครประเมินความรู้ความสามารถ",
+    excelSheetName: "สมัครประเมินความรู้ฯ",
+    isGoldTheme: false
+  },
+  interview_morning: {
+    key: "interview_morning",
+    label: "เข้ารับการประเมินความรู้ความสามารถ (เช้า) 8.30 - 12.00 น.",
+    shortLabel: "เข้ารับการประเมินฯ (เช้า)",
+    description: "เวลา 8.30 - 12.00 น. • รหัส BM",
+    quotaLabel: "รวมประเมินฯ",
+    prefix: "BM",
+    quotaKey: "interview_total",
+    maxDailyQuota: 20,
+    sessionLabel: "ช่วงเช้า",
+    defaultAvgMinutes: 15,
+    counterName: "ห้องประเมินความรู้ความสามารถ ช่วงเช้า",
+    excelSheetName: "เข้ารับประเมินฯ_เช้า",
+    isGoldTheme: true
+  },
+  interview_afternoon: {
+    key: "interview_afternoon",
+    label: "เข้ารับการประเมินความรู้ความสามารถ (บ่าย) 13.00 - 16.30 น.",
+    shortLabel: "เข้ารับการประเมินฯ (บ่าย)",
+    description: "เวลา 13.00 - 16.30 น. • รหัส BA",
+    quotaLabel: "รวมประเมินฯ",
+    prefix: "BA",
+    quotaKey: "interview_total",
+    maxDailyQuota: 20,
+    sessionLabel: "ช่วงบ่าย",
+    defaultAvgMinutes: 15,
+    counterName: "ห้องประเมินความรู้ความสามารถ ช่วงบ่าย",
+    excelSheetName: "เข้ารับประเมินฯ_บ่าย",
+    isGoldTheme: true
   },
   license_cert: {
     key: "license_cert",
-    label: "รับรองความรู้ความสามารถ (หนังสือรับรอง)",
-    shortLabel: "หนังสือรับรองความรู้",
-    description: "รหัสคิว D01–D30 • ยื่นคำขอและรับหนังสือรับรอง",
+    label: "ส่งหนังสือรับรองความรู้ความสามารถ",
+    shortLabel: "ส่งหนังสือรับรองความรู้",
+    description: "รหัสคิว D01–D30 • ยื่นและส่งหนังสือรับรองความรู้ความสามารถ",
     quotaLabel: "โควตา",
     prefix: "D",
     quotaKey: "license_cert",
     maxDailyQuota: 30,
     sessionLabel: "ตลอดวัน",
     defaultAvgMinutes: 15,
-    counterName: "ช่องบริการรับรองความรู้ความสามารถ",
-    excelSheetName: "หนังสือรับรองความรู้",
+    counterName: "ช่องบริการส่งหนังสือรับรองความรู้ความสามารถ",
+    excelSheetName: "ส่งหนังสือรับรองความรู้",
     isGoldTheme: true
-  },
-  training: {
-    key: "training",
-    label: "สมัครฝึกอบรมฝีมือแรงงาน",
-    shortLabel: "สมัครฝึกอบรม",
-    description: "รหัสคิว E01–E30 • หลักสูตรฝึกอาชีพและยกระดับฝีมือ",
-    quotaLabel: "โควตา",
-    prefix: "E",
-    quotaKey: "training",
-    maxDailyQuota: 30,
-    sessionLabel: "ตลอดวัน",
-    defaultAvgMinutes: 10,
-    counterName: "ช่องบริการฝึกอบรมฝีมือแรงงาน",
-    excelSheetName: "สมัครฝึกอบรม",
-    isGoldTheme: false
   },
   sdpa_act: {
     key: "sdpa_act",
-    label: "พ.ร.บ.ส่งเสริมการพัฒนาฝีมือแรงงาน",
-    shortLabel: "พ.ร.บ.ส่งเสริมฯ",
+    label: "งาน พ.ร.บ. ส่งเสริมการพัฒนาฝีมือแรงงาน",
+    shortLabel: "งาน พ.ร.บ. ส่งเสริมฯ",
     description: "รหัสคิว F01–F30 • สถานประกอบกิจการและยื่นรับรองหลักสูตร",
     quotaLabel: "โควตา",
     prefix: "F",
@@ -127,8 +125,8 @@ export const QUEUE_TYPES = {
     maxDailyQuota: 30,
     sessionLabel: "ตลอดวัน",
     defaultAvgMinutes: 15,
-    counterName: "ช่องบริการ พ.ร.บ.ส่งเสริมฯ",
-    excelSheetName: "พรบ_ส่งเสริมฝีมือ",
+    counterName: "ช่องบริการงาน พ.ร.บ. ส่งเสริมฯ",
+    excelSheetName: "งาน_พรบ_ส่งเสริมฝีมือ",
     isGoldTheme: false
   },
   other: {
@@ -142,7 +140,7 @@ export const QUEUE_TYPES = {
     maxDailyQuota: 30,
     sessionLabel: "ตลอดวัน",
     defaultAvgMinutes: 10,
-    counterName: "ช่องบริการทั่วไป", // ปรับชื่อช่องบริการที่ต้องการให้ประกาศเสียงได้ตรงนี้
+    counterName: "ช่องบริการทั่วไป",
     excelSheetName: "อื่น ๆ",
     isGoldTheme: false
   }
